@@ -44,7 +44,7 @@ class Money(TypeDecorator):
         """Database -> Python: turns cents (int) back into euros (Decimal)."""
         if value is None:
             return None
-        return Decimal(value) / 100
+        return Decimal(value).scaleb(-2)  # 1250 -> 12.50 (always two decimals)
 
 
 # ---------------------------------------------------------------------------
