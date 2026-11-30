@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from splitpay.db import create_tables
+from splitpay.expenses.router import router as expenses_router
 from splitpay.members import models as members_models  # noqa: F401  (registers the table)
 
 
@@ -16,5 +17,5 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="SplitPay", lifespan=lifespan)
 
-# Each module adds its router here, for example:
-# app.include_router(expenses_router)
+# Each module adds its router here, one line per module.
+app.include_router(expenses_router)
