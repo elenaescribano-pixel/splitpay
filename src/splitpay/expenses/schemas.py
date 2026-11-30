@@ -1,0 +1,22 @@
+"""What the API receives and sends for an expense (like NewTransaction in the lab)."""
+
+import datetime
+from decimal import Decimal
+
+from pydantic import BaseModel, Field
+
+
+class NewExpense(BaseModel):
+    """The data someone sends to create an expense."""
+
+    date: datetime.date
+    description: str = Field(min_length=1, max_length=200)
+    category: str = Field(min_length=1, max_length=50)
+    amount: Decimal
+    paid_by_id: int
+
+
+class ExpenseOut(NewExpense):
+    """An expense as the API sends it back: the same data, plus its id."""
+
+    id: int
