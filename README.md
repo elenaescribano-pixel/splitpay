@@ -108,9 +108,46 @@ We use trunk-based development: there is only one main branch (`main`), and ever
 7. **Merge it with a merge commit**, then delete the branch.
 8. **Update the board**: move your issue to In Progress when you start, and it moves to Done when your pull request is merged.
 
+## Modules
+
+### Settlements
+
+Who owes whom, the payments between members to settle up, and which are overdue.
+
+**Main entity:** `Settlement` (table `settlements`): `from_member_id` pays `amount` to `to_member_id` before `due_date`. `paid_on` is empty while it is pending.
+
+**Calculated results:**
+- **Balances**: for each member, `paid - share + settlements sent - settlements received`. Positive: the others owe them. Negative: they owe money. Each expense is split equally, to the cent, between the members who lived in the flat on the day of the expense (with Members' `move_in` and `move_out`).
+- **Minimum transfers**: the member who owes the most pays the member who is owed the most, until everyone is even. With n members, never more than n - 1 transfers. Pending settlements count as already planned, so saving the plan twice doesn't duplicate it.
+- **Overdue payments**: unpaid settlements whose due date has passed, with the days overdue.
+
+**Endpoints:**
+
+| Method and route | What it does |
+|---|---|
+| `POST /api/settlements` | Add a settlement (400 if the amount is not positive, has more than two decimals, a member doesn't exist or pays themselves) |
+| `GET /api/settlements` | List settlements, the ones due first at the top |
+| `GET/PUT/DELETE /api/settlements/{id}` | Read, change (for example, set `paid_on` to mark it paid) or delete one (404 if it doesn't exist) |
+| `GET /api/settlements/balances` | Balance of each member |
+| `GET /api/settlements/plan` | The minimum transfers still to plan |
+| `POST /api/settlements/plan` | Save the plan as pending settlements, body `{"due_date": "2026-12-15"}` |
+| `GET /api/settlements/overdue?today=2026-12-02` | Overdue settlements (`today` is optional, default today) |
+
+**Depends on:** Members (`Member.move_in`, `move_out`) and Expenses (`Expense.amount`, `paid_by_id`, `date`).
+
+**Pending, to agree with other modules:**
+- Expenses: when expenses can be split by percentage, item or income, Settlements should read each member's share from Expenses instead of splitting equally. Proposal: Expenses exposes `shares(session) -> dict[int, Decimal]` per expense.
+- Bills: the same for bills prorated by days (`members.storage.days_stayed`), once the Bills module exists.
+- Pot: agree whether pot movements count in the balances, or only as a separate shared fund.
+
 ## How to start the API
 
     uv sync
     uv run fastapi dev src/splitpay/main.py
 
 Then open http://127.0.0.1:8000/docs to try the endpoints.
+
+## How to run the tests
+
+    uv run pytest
+    uv run ruff check .
