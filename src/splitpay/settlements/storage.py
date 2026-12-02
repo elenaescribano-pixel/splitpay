@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from splitpay.members.models import Member
 from splitpay.settlements.models import Settlement
-from splitpay.settlements.schemas import NewSettlement
+from splitpay.settlements.schemas import NewSettlement, SettlementOut
 
 # ---------------------------------------------------------------------------
 # Create, read and delete
@@ -108,3 +108,61 @@ def mark_received(
     session.commit()
     session.refresh(settlement)
     return settlement
+
+
+# ---------------------------------------------------------------------------
+# The calculation: status, days left, days overdue and overdue payments
+# ---------------------------------------------------------------------------
+
+
+def status(settlement: Settlement) -> str:
+    """pending: nothing yet. sent: the payer sent it. received: the money arrived."""
+    if settlement.received_on is not None:
+        return "received"
+    if settlement.sent_on is not None:
+        return "sent"
+    return "pending"
+
+
+def days_left(settlement: Settlement, today: datetime.date) -> int | None:
+    """Days until the due date (0 if it has passed). None once received."""
+    if settlement.received_on is not None:
+        return None
+    return max((settlement.due_date - today).days, 0)
+
+
+def days_overdue(settlement: Settlement, today: datetime.date) -> int | None:
+    """Days past the due date (0 if not due yet). None once received.
+
+    Business rule: what counts is the day the money arrives, not the day it is
+    sent. So a settlement that was sent but not received can be overdue.
+    """
+    if settlement.received_on is not None:
+        return None
+    return max((today - settlement.due_date).days, 0)
+
+
+def to_out(settlement: Settlement, today: datetime.date) -> SettlementOut:
+    """A settlement as the API sends it back, with its status calculated for today."""
+    return SettlementOut(
+        id=settlement.id,
+        from_member_id=settlement.from_member_id,
+        to_member_id=settlement.to_member_id,
+        amount=settlement.amount,
+        due_date=settlement.due_date,
+        sent_on=settlement.sent_on,
+        received_on=settlement.received_on,
+        status=status(settlement),
+        days_left=days_left(settlement, today),
+        days_overdue=days_overdue(settlement, today),
+    )
+
+
+def overdue_settlements(session: Session, today: datetime.date) -> list[SettlementOut]:
+    """The settlements not received by their due date, the most late first."""
+    late = [
+        to_out(settlement, today)
+        for settlement in load_settlements(session)
+        if days_overdue(settlement, today)
+    ]
+    return sorted(late, key=lambda s: s.days_overdue, reverse=True)
