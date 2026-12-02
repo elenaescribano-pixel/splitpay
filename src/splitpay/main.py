@@ -6,7 +6,7 @@ from fastapi import FastAPI
 
 from splitpay.db import create_tables
 from splitpay.expenses.router import router as expenses_router
-from splitpay.members import models as members_models  # noqa: F401  (registers the table)
+from splitpay.members.router import router as members_router
 from splitpay.pot.router import router as pot_router
 
 
@@ -19,5 +19,6 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="SplitPay", lifespan=lifespan)
 
 # Each module adds its router here, one line per module.
+app.include_router(members_router)
 app.include_router(expenses_router)
 app.include_router(pot_router)

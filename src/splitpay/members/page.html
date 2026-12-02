@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SplitPay · Members</title>
+  <style>
+    :root {
+      --bg: #f6f7f9; --surface: #fff; --ink: #1c1f26; --muted: #5d6472;
+      --line: #dfe2e8; --accent: #2f5bd3; --on-accent: #fff; --danger: #b3261e;
+      --bar: #2f5bd3; --bar-bg: #e6e9f0;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #14161b; --surface: #1d2027; --ink: #eceef2; --muted: #a2a8b5;
+        --line: #2f333d; --accent: #7d9bff; --on-accent: #0d1020; --danger: #ff8a80;
+        --bar: #7d9bff; --bar-bg: #2f333d;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+    h1 { font-size: 1.75rem; margin: 0 0 4px; }
+    h2 { font-size: 1.1rem; margin: 0 0 12px; }
+    p.lead { color: var(--muted); margin: 0 0 24px; }
+    section {
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: 12px; padding: 20px; margin-bottom: 20px;
+    }
+    form.member-form { display: grid; gap: 12px; grid-template-columns: 2fr 1fr 1fr auto; align-items: end; }
+    label { display: grid; gap: 4px; font-size: .85rem; color: var(--muted); }
+    input {
+      font: inherit; color: var(--ink); background: var(--bg);
+      border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0;
+    }
+    button {
+      font: inherit; border-radius: 8px; padding: 8px 14px; cursor: pointer;
+      border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    }
+    button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+    button.danger { color: var(--danger); }
+    button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    th { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+    td.actions { text-align: right; white-space: nowrap; }
+    td.actions button { margin-left: 6px; }
+    .empty { color: var(--muted); }
+    .error { color: var(--danger); min-height: 1.5em; margin: 8px 0 0; }
+    .month-row { display: flex; gap: 12px; align-items: end; margin-bottom: 12px; }
+    .bar { height: 8px; border-radius: 4px; background: var(--bar-bg); overflow: hidden; min-width: 80px; }
+    .bar > span { display: block; height: 100%; background: var(--bar); }
+    .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    @media (max-width: 600px) {
+      form.member-form { grid-template-columns: 1fr 1fr; }
+      form.member-form label:first-child { grid-column: 1 / -1; }
+      th:nth-child(3), td:nth-child(3) { display: none; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Members</h1>
+  <p class="lead">The people who share the flat, and the days each one lived there.</p>
+
+  <section>
+    <h2 id="form-title">Add a member</h2>
+    <form class="member-form" id="member-form">
+      <label>Name <input name="name" required maxlength="100" placeholder="Lorena"></label>
+      <label>Moved in <input name="move_in" type="date" required></label>
+      <label>Moved out <input name="move_out" type="date"></label>
+      <div style="display:flex; gap:8px">
+        <button class="primary" type="submit" id="submit-btn">Add member</button>
+        <button type="button" id="cancel-btn" hidden>Cancel</button>
+      </div>
+    </form>
+    <p class="error" id="form-error" role="alert"></p>
+  </section>
+
+  <section>
+    <h2>Everyone</h2>
+    <table>
+      <thead><tr><th>Name</th><th>Moved in</th><th>Moved out</th><th></th></tr></thead>
+      <tbody id="members"></tbody>
+    </table>
+    <p class="error" id="list-error" role="alert"></p>
+  </section>
+
+  <section>
+    <h2>Days in the flat</h2>
+    <div class="month-row">
+      <label>Month <input type="month" id="month"></label>
+    </div>
+    <table>
+      <thead><tr><th>Name</th><th>Days</th><th></th></tr></thead>
+      <tbody id="days"></tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+  const form = document.getElementById("member-form");
+  const formTitle = document.getElementById("form-title");
+  const submitBtn = document.getElementById("submit-btn");
+  const cancelBtn = document.getElementById("cancel-btn");
+  const formError = document.getElementById("form-error");
+  const listError = document.getElementById("list-error");
+  const monthInput = document.getElementById("month");
+  let editingId = null;
+
+  monthInput.value = new Date().toISOString().slice(0, 7);
+
+  function cell(text, className) {
+    const td = document.createElement("td");
+    td.textContent = text;
+    if (className) td.className = className;
+    return td;
+  }
+
+  async function errorText(response) {
+    try {
+      const body = await response.json();
+      if (typeof body.detail === "string") return body.detail;
+      if (Array.isArray(body.detail)) return body.detail.map(d => d.msg).join(", ");
+    } catch {}
+    return `Something went wrong (error ${response.status}). Try again.`;
+  }
+
+  async function loadMembers() {
+    const tbody = document.getElementById("members");
+    const response = await fetch("/api/members");
+    const members = await response.json();
+    tbody.replaceChildren();
+    if (members.length === 0) {
+      const tr = document.createElement("tr");
+      const td = cell("No members yet. Add the first one above.", "empty");
+      td.colSpan = 4;
+      tr.append(td);
+      tbody.append(tr);
+    }
+    for (const m of members) {
+      const tr = document.createElement("tr");
+      tr.append(cell(m.name), cell(m.move_in, "num"), cell(m.move_out ?? "Still lives here", m.move_out ? "num" : "empty"));
+      const actions = cell("", "actions");
+      const edit = document.createElement("button");
+      edit.textContent = "Edit";
+      edit.onclick = () => startEditing(m);
+      const del = document.createElement("button");
+      del.textContent = "Delete";
+      del.className = "danger";
+      del.onclick = () => deleteMember(m, del);
+      actions.append(edit, del);
+      tr.append(actions);
+      tbody.append(tr);
+    }
+  }
+
+  async function loadDays() {
+    const tbody = document.getElementById("days");
+    if (!monthInput.value) return;
+    const response = await fetch(`/api/members/days?month=${monthInput.value}`);
+    tbody.replaceChildren();
+    if (!response.ok) return;
+    for (const d of await response.json()) {
+      const tr = document.createElement("tr");
+      const barCell = document.createElement("td");
+      barCell.style.width = "45%";
+      const bar = document.createElement("div");
+      bar.className = "bar";
+      const fill = document.createElement("span");
+      fill.style.width = `${(d.days / d.days_in_month) * 100}%`;
+      bar.append(fill);
+      barCell.append(bar);
+      tr.append(cell(d.name), cell(`${d.days} of ${d.days_in_month}`, "num"), barCell);
+      tbody.append(tr);
+    }
+  }
+
+  function startEditing(m) {
+    editingId = m.id;
+    form.name.value = m.name;
+    form.move_in.value = m.move_in;
+    form.move_out.value = m.move_out ?? "";
+    formTitle.textContent = `Edit ${m.name}`;
+    submitBtn.textContent = "Save changes";
+    cancelBtn.hidden = false;
+    formError.textContent = "";
+    form.name.focus();
+  }
+
+  function stopEditing() {
+    editingId = null;
+    form.reset();
+    formTitle.textContent = "Add a member";
+    submitBtn.textContent = "Add member";
+    cancelBtn.hidden = true;
+  }
+
+  async function deleteMember(m, button) {
+    // Tap twice to confirm.
+    if (button.dataset.confirm !== "yes") {
+      button.dataset.confirm = "yes";
+      button.textContent = "Tap again to delete";
+      setTimeout(() => { button.dataset.confirm = ""; button.textContent = "Delete"; }, 3000);
+      return;
+    }
+    listError.textContent = "";
+    const response = await fetch(`/api/members/${m.id}`, { method: "DELETE" });
+    if (!response.ok) listError.textContent = await errorText(response);
+    if (editingId === m.id) stopEditing();
+    await refresh();
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    formError.textContent = "";
+    const body = {
+      name: form.name.value,
+      move_in: form.move_in.value,
+      move_out: form.move_out.value || null,
+    };
+    const response = await fetch(editingId ? `/api/members/${editingId}` : "/api/members", {
+      method: editingId ? "PUT" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      formError.textContent = await errorText(response);
+      return;
+    }
+    stopEditing();
+    await refresh();
+  });
+
+  cancelBtn.onclick = stopEditing;
+  monthInput.addEventListener("change", loadDays);
+
+  async function refresh() { await Promise.all([loadMembers(), loadDays()]); }
+  refresh();
+</script>
+</body>
+</html>
