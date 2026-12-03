@@ -145,6 +145,31 @@ The things the flat buys (groceries, cleaning products, a new pan...) and who pa
 
 **Next steps (M3):** change and delete an expense; split each expense equally between the members who lived in the flat that day (the calculated result); give Settlements the total each member has to pay with `shares(session)`; the expenses page. Later (M4): splits by percentage, by item and by income.
 
+### Budgets
+
+How much the flat wants to spend in each category every month (for example 150.00 on `food` in December), so that the members can see if they are spending too fast.
+
+**Main entity:** `Budget` (table `budgets`). For the `month` (written `YYYY-MM`), the flat plans to spend at most `amount` in the `category` (the same categories as Expenses, for example `food`). `created_by_id` is the member who created it.
+
+**Endpoints:**
+
+| Method and route | What it does |
+|---|---|
+| `POST /api/budgets` | Add a budget |
+| `GET /api/budgets` | List the budgets, the most recent month first, then by category |
+
+**Business rules:**
+- The amount is more than 0.
+- Money has cents, not fractions of a cent: 12.505 is not valid.
+- The member who created it has to exist.
+- Only one budget per category and month: a second `food` budget for `2026-12` is refused.
+
+**Errors:** 400 if a rule is broken; 422 if a field is missing or has the wrong type (for example an empty category, or a month that isn't `YYYY-MM`, like `2026-13`).
+
+**Depends on:** Members (`created_by_id` is a foreign key to `members.id`). In M3 it also reads Expenses, to add up what was spent.
+
+**Next steps (M3):** read, change and delete a budget; the calculated result for each budget: how much was spent (the expenses of that category and month), the % spent, the pace (spending faster or slower than the days of the month that have passed) and the forecast of the total at the end of the month; the budgets page. Later (M4): alerts when a category goes over its pace.
+
 ### Settlements
 
 Payments between members to settle up, and which ones are overdue.
