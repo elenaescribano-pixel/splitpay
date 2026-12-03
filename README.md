@@ -87,6 +87,13 @@ Every module's endpoints start with `/api/<module>`. For example:
 ### Errors
 If the data is wrong (for example a negative amount), `storage.py` raises a `ValueError` and the router answers with error `400` and a message.
 
+### Sharing the money between modules
+Settlements needs to know how much each member has to pay in the other modules. So every module that splits money between members (Expenses, Bills...) has this function in its `storage.py`:
+
+    shares(session) -> dict[int, Decimal]
+
+It gives, for each member id, the total that member has to pay, for example `{1: Decimal("40.00"), 2: Decimal("40.00")}`. Settlements only calls this function, and doesn't need to know how each module splits its money.
+
 ## How we work
 
 We use trunk-based development: there is only one main branch (`main`), and everyone adds small changes to it often. It is simpler than Gitflow (which has many long branches like develop and release) and fits a small team working on the same app at the same time.
@@ -109,6 +116,32 @@ We use trunk-based development: there is only one main branch (`main`), and ever
 8. **Update the board**: move your issue to In Progress when you start, and it moves to Done when your pull request is merged.
 
 ## Modules
+
+Each module has its own section, in the same order as the team table: Members, Expenses, Bills, Pot, Budgets and Settlements. Add yours in its place with a `### <Module>` heading, so that we don't get conflicts in this file.
+
+### Expenses
+
+The things the flat buys (groceries, cleaning products, a new pan...) and who paid for each one.
+
+**Main entity:** `Expense` (table `expenses`). On `date`, the member `paid_by_id` paid `amount` for something described in `description`, in a `category` (for example `food`).
+
+**Endpoints:**
+
+| Method and route | What it does |
+|---|---|
+| `POST /api/expenses` | Add an expense |
+| `GET /api/expenses` | List the expenses, the newest first |
+
+**Business rules:**
+- The amount is more than 0.
+- Money has cents, not fractions of a cent: 12.505 is not valid.
+- The member who paid has to exist.
+
+**Errors:** 400 if a rule is broken; 422 if a field is missing or has the wrong type (for example an empty description).
+
+**Depends on:** Members (`paid_by_id` is a foreign key to `members.id`).
+
+**Next steps (M3):** change and delete an expense; split each expense equally between the members who lived in the flat that day (the calculated result); give Settlements the total each member has to pay with `shares(session)`; the expenses page. Later (M4): splits by percentage, by item and by income.
 
 ### Settlements
 
