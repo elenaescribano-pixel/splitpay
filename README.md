@@ -94,6 +94,8 @@ Settlements needs to know how much each member has to pay in the other modules. 
 
 It gives, for each member id, the total that member has to pay, for example `{1: Decimal("40.00"), 2: Decimal("40.00")}`. Settlements only calls this function, and doesn't need to know how each module splits its money.
 
+The shares of each expense or bill must add up to its amount exactly, to the cent: 10.00 split by 3 is 3.34 + 3.33 + 3.33, not 3.33 three times. Otherwise the balances in Settlements don't add up to 0 and the transfers are off by a cent.
+
 ## How we work
 
 We use trunk-based development: there is only one main branch (`main`), and everyone adds small changes to it often. It is simpler than Gitflow (which has many long branches like develop and release) and fits a small team working on the same app at the same time.
