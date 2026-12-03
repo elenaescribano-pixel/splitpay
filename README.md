@@ -108,9 +108,52 @@ We use trunk-based development: there is only one main branch (`main`), and ever
 7. **Merge it with a merge commit**, then delete the branch.
 8. **Update the board**: move your issue to In Progress when you start, and it moves to Done when your pull request is merged.
 
+## Modules
+
+### Settlements
+
+Payments between members to settle up, and which ones are overdue.
+
+**Main entity:** `Settlement` (table `settlements`). `from_member_id` pays `amount` to `to_member_id` by `due_date`. `sent_on` is the day the payer says they sent it, and `received_on` is the day the receiver says it arrived. Both are empty until then.
+
+**Calculated result**, worked out each time the API answers, with today's date:
+- `status`: `pending` (nothing yet), `sent` or `received`.
+- `days_left` and `days_overdue`: counted from the due date until the money is received. After that, both are `null`.
+- `GET /api/settlements/overdue`: the settlements not received by their due date, the most late first.
+
+**Endpoints:**
+
+| Method and route | What it does |
+|---|---|
+| `POST /api/settlements` | Create a pending settlement |
+| `GET /api/settlements` | List the settlements, the ones due first at the top |
+| `GET /api/settlements/overdue` | The overdue settlements, the most late first |
+| `GET /api/settlements/{id}` | One settlement (404 if it doesn't exist) |
+| `POST /api/settlements/{id}/sent` | The payer marks it as sent, body `{"date": "YYYY-MM-DD"}` |
+| `POST /api/settlements/{id}/received` | The receiver marks it as received, body `{"date": "YYYY-MM-DD"}` |
+| `DELETE /api/settlements/{id}` | Delete a pending settlement |
+
+**Business rules:**
+- What counts is the day the money **arrives**, not the day it is sent: the receiver needs to be able to use the money. So a settlement that was sent but not received can be overdue.
+- A settlement can be marked as received without being marked as sent first (for example, cash). Then `sent_on` stays empty: the receiver agrees with the day it arrived.
+- The due date is the last day to receive the money. It is overdue from the next day.
+- Only a pending settlement can be deleted. Once money was sent or received, the record stays, so that the history is right.
+
+**Errors (400):** the amount is 0 or less or has more than two decimals; a member doesn't exist; a member pays themselves; a date is in the future; it is received before it was sent; it is marked as sent or received twice; a settlement that isn't pending is deleted.
+
+**Depends on:** Members (both members are foreign keys to `members.id`).
+
+**Next steps (M3):** calculate the minimum transfers from the balances of Expenses (and Bills), so that the app creates the settlements; a penalty for late payments; partial payments; the settlements page.
+
 ## How to start the API
 
     uv sync
     uv run fastapi dev src/splitpay/main.py
 
 Then open http://127.0.0.1:8000/docs to try the endpoints.
+
+## How to run the tests
+
+    uv run pytest
+    uv run ruff check .
+    uv run ruff format --check .
