@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from splitpay.bills.router import router as bills_router
 from splitpay.db import create_tables
 from splitpay.expenses.router import router as expenses_router
 from splitpay.members.router import router as members_router
@@ -22,3 +23,4 @@ app = FastAPI(title="SplitPay", lifespan=lifespan)
 app.include_router(members_router)
 app.include_router(expenses_router)
 app.include_router(pot_router)
+app.include_router(bills_router)
