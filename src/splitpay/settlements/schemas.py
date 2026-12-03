@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 class NewSettlement(BaseModel):
     """The data someone sends to create a settlement."""
-    
+
     from_member_id: int
     to_member_id: int
     amount: Decimal
@@ -32,4 +32,4 @@ class SettlementOut(NewSettlement):
     # Calculated each time the API answers (they depend on today), not saved.
     status: Literal["pending", "sent", "received"]
     days_left: int | None  # days until the due date; None once received
-    days_overdue: int | None  # days past the due date; None once receiveds
+    days_overdue: int | None  # days past the due date; None once received
