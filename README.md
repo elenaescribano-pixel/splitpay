@@ -133,17 +133,21 @@ The things the flat buys (groceries, cleaning products, a new pan...) and who pa
 |---|---|
 | `POST /api/expenses` | Add an expense |
 | `GET /api/expenses` | List the expenses, the newest first |
+| `GET /api/expenses/{id}` | One expense (404 if it doesn't exist) |
+| `PUT /api/expenses/{id}` | Change an expense: send the whole expense again, like in `POST` (404 if it doesn't exist) |
+| `DELETE /api/expenses/{id}` | Delete an expense (204, or 404 if it doesn't exist) |
 
 **Business rules:**
 - The amount is more than 0.
 - Money has cents, not fractions of a cent: 12.505 is not valid.
 - The member who paid has to exist.
+- Changing an expense follows the same rules as adding one. If the new data breaks a rule, nothing is changed.
 
-**Errors:** 400 if a rule is broken; 422 if a field is missing or has the wrong type (for example an empty description).
+**Errors:** 400 if a rule is broken; 404 if there is no expense with that id; 422 if a field is missing or has the wrong type (for example an empty description).
 
 **Depends on:** Members (`paid_by_id` is a foreign key to `members.id`).
 
-**Next steps (M3):** change and delete an expense; split each expense equally between the members who lived in the flat that day (the calculated result); give Settlements the total each member has to pay with `shares(session)`; the expenses page. Later (M4): splits by percentage, by item and by income.
+**Next steps (M3):** split each expense equally between the members who lived in the flat that day (the calculated result); give Settlements the total each member has to pay with `shares(session)`; the expenses page. Later (M4): splits by percentage, by item and by income.
 
 ### Budgets
 
