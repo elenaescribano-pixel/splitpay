@@ -143,7 +143,7 @@ The things the flat buys (groceries, cleaning products, a new pan...) and who pa
 - The member who paid has to exist.
 - Changing an expense follows the same rules as adding one. If the new data breaks a rule, nothing is changed.
 
-**Errors:** 400 if a rule is broken; 422 if a field is missing or has the wrong type (for example an empty description).
+**Errors:** 400 if a rule is broken; 404 if there is no expense with that id; 422 if a field is missing or has the wrong type (for example an empty description).
 
 **Depends on:** Members (`paid_by_id` is a foreign key to `members.id`).
 
