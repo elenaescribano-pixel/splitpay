@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from splitpay.db import get_session
 from splitpay.expenses import storage
-from splitpay.expenses.schemas import ExpenseOut, NewExpense
+from splitpay.expenses.schemas import ExpenseOut, NewExpense, ShareOut
 
 # The router groups the endpoints of this module. tags=["expenses"] puts them
 # together under "expenses" in the /docs page.
@@ -79,3 +79,20 @@ def delete_expense(expense_id: int, session: SessionDep) -> None:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, f"there is no expense {expense_id}"
         )
+
+
+# GET /api/expenses/3/shares -> how much of expense 3 each member has to pay.
+@router.get("/api/expenses/{expense_id}/shares")
+def get_expense_shares(expense_id: int, session: SessionDep) -> list[ShareOut]:
+    expense = storage.get_expense(session, expense_id)
+    if expense is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, f"there is no expense {expense_id}"
+        )
+    # storage gives a dictionary {member id: euros}, for example {1: 3.34, 2: 3.33}.
+    # .items() gives each pair, and we turn each one into a ShareOut.
+    shares = storage.expense_shares(session, expense)
+    return [
+        ShareOut(member_id=member_id, amount=amount)
+        for member_id, amount in shares.items()
+    ]
