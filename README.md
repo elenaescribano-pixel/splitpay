@@ -87,6 +87,15 @@ Every module's endpoints start with `/api/<module>`. For example:
 ### Errors
 If the data is wrong (for example a negative amount), `storage.py` raises a `ValueError` and the router answers with error `400` and a message.
 
+### Sharing the money between modules
+Settlements needs to know how much each member has to pay in the other modules. So every module that splits money between members (Expenses, Bills...) has this function in its `storage.py`:
+
+    shares(session) -> dict[int, Decimal]
+
+It gives, for each member id, the total that member has to pay, for example `{1: Decimal("40.00"), 2: Decimal("40.00")}`. Settlements only calls this function, and doesn't need to know how each module splits its money.
+
+The shares of each expense or bill must add up to its amount exactly, to the cent: 10.00 split by 3 is 3.34 + 3.33 + 3.33, not 3.33 three times. Otherwise the balances in Settlements don't add up to 0 and the transfers are off by a cent.
+
 ## How we work
 
 We use trunk-based development: there is only one main branch (`main`), and everyone adds small changes to it often. It is simpler than Gitflow (which has many long branches like develop and release) and fits a small team working on the same app at the same time.
@@ -108,9 +117,107 @@ We use trunk-based development: there is only one main branch (`main`), and ever
 7. **Merge it with a merge commit**, then delete the branch.
 8. **Update the board**: move your issue to In Progress when you start, and it moves to Done when your pull request is merged.
 
+## Modules
+
+Each module has its own section, in the same order as the team table: Members, Expenses, Bills, Pot, Budgets and Settlements. Add yours in its place with a `### <Module>` heading, so that we don't get conflicts in this file.
+
+### Expenses
+
+The things the flat buys (groceries, cleaning products, a new pan...) and who paid for each one.
+
+**Main entity:** `Expense` (table `expenses`). On `date`, the member `paid_by_id` paid `amount` for something described in `description`, in a `category` (for example `food`).
+
+**Endpoints:**
+
+| Method and route | What it does |
+|---|---|
+| `POST /api/expenses` | Add an expense |
+| `GET /api/expenses` | List the expenses, the newest first |
+| `GET /api/expenses/{id}` | One expense (404 if it doesn't exist) |
+| `PUT /api/expenses/{id}` | Change an expense: send the whole expense again, like in `POST` (404 if it doesn't exist) |
+| `DELETE /api/expenses/{id}` | Delete an expense (204, or 404 if it doesn't exist) |
+
+**Business rules:**
+- The amount is more than 0.
+- Money has cents, not fractions of a cent: 12.505 is not valid.
+- The member who paid has to exist.
+- Changing an expense follows the same rules as adding one. If the new data breaks a rule, nothing is changed.
+
+**Errors:** 400 if a rule is broken; 404 if there is no expense with that id; 422 if a field is missing or has the wrong type (for example an empty description).
+
+**Depends on:** Members (`paid_by_id` is a foreign key to `members.id`).
+
+**Next steps (M3):** split each expense equally between the members who lived in the flat that day (the calculated result); give Settlements the total each member has to pay with `shares(session)`; the expenses page. Later (M4): splits by percentage, by item and by income.
+
+### Budgets
+
+How much the flat wants to spend in each category every month (for example 150.00 on `food` in December), so that the members can see if they are spending too fast.
+
+**Main entity:** `Budget` (table `budgets`). For the `month` (written `YYYY-MM`), the flat plans to spend at most `amount` in the `category` (the same categories as Expenses, for example `food`). `created_by_id` is the member who created it.
+
+**Endpoints:**
+
+| Method and route | What it does |
+|---|---|
+| `POST /api/budgets` | Add a budget |
+| `GET /api/budgets` | List the budgets, the most recent month first, then by category |
+
+**Business rules:**
+- The amount is more than 0.
+- Money has cents, not fractions of a cent: 12.505 is not valid.
+- The member who created it has to exist.
+- Only one budget per category and month: a second `food` budget for `2026-12` is refused.
+
+**Errors:** 400 if a rule is broken; 422 if a field is missing or has the wrong type (for example an empty category, or a month that isn't `YYYY-MM`, like `2026-13`).
+
+**Depends on:** Members (`created_by_id` is a foreign key to `members.id`). In M3 it also reads Expenses, to add up what was spent.
+
+**Next steps (M3):** read, change and delete a budget; the calculated result for each budget: how much was spent (the expenses of that category and month), the % spent, the pace (spending faster or slower than the days of the month that have passed) and the forecast of the total at the end of the month; the budgets page. Later (M4): alerts when a category goes over its pace.
+
+### Settlements
+
+Payments between members to settle up, and which ones are overdue.
+
+**Main entity:** `Settlement` (table `settlements`). `from_member_id` pays `amount` to `to_member_id` by `due_date`. `sent_on` is the day the payer says they sent it, and `received_on` is the day the receiver says it arrived. Both are empty until then.
+
+**Calculated result**, worked out each time the API answers, with today's date:
+- `status`: `pending` (nothing yet), `sent` or `received`.
+- `days_left` and `days_overdue`: counted from the due date until the money is received. After that, both are `null`.
+- `GET /api/settlements/overdue`: the settlements not received by their due date, the most late first.
+
+**Endpoints:**
+
+| Method and route | What it does |
+|---|---|
+| `POST /api/settlements` | Create a pending settlement |
+| `GET /api/settlements` | List the settlements, the ones due first at the top |
+| `GET /api/settlements/overdue` | The overdue settlements, the most late first |
+| `GET /api/settlements/{id}` | One settlement (404 if it doesn't exist) |
+| `POST /api/settlements/{id}/sent` | The payer marks it as sent, body `{"date": "YYYY-MM-DD"}` |
+| `POST /api/settlements/{id}/received` | The receiver marks it as received, body `{"date": "YYYY-MM-DD"}` |
+| `DELETE /api/settlements/{id}` | Delete a pending settlement |
+
+**Business rules:**
+- What counts is the day the money **arrives**, not the day it is sent: the receiver needs to be able to use the money. So a settlement that was sent but not received can be overdue.
+- A settlement can be marked as received without being marked as sent first (for example, cash). Then `sent_on` stays empty: the receiver agrees with the day it arrived.
+- The due date is the last day to receive the money. It is overdue from the next day.
+- Only a pending settlement can be deleted. Once money was sent or received, the record stays, so that the history is right.
+
+**Errors (400):** the amount is 0 or less or has more than two decimals; a member doesn't exist; a member pays themselves; a date is in the future; it is received before it was sent; it is marked as sent or received twice; a settlement that isn't pending is deleted.
+
+**Depends on:** Members (both members are foreign keys to `members.id`).
+
+**Next steps (M3):** calculate the minimum transfers from the balances of Expenses (and Bills), so that the app creates the settlements; a penalty for late payments; partial payments; the settlements page.
+
 ## How to start the API
 
     uv sync
     uv run fastapi dev src/splitpay/main.py
 
 Then open http://127.0.0.1:8000/docs to try the endpoints.
+
+## How to run the tests
+
+    uv run pytest
+    uv run ruff check .
+    uv run ruff format --check .
