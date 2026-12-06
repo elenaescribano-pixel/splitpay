@@ -19,3 +19,17 @@ class PotMovementOut(NewPotMovement):
     """A pot movement as the API sends it back: the same data, plus its id."""
 
     id: int
+
+
+class PotBalanceOut(BaseModel):
+    """The money in the pot now, and the prediction of when it runs out.
+
+    status is "shrinking" (then run_out_date and daily_outflow have a value),
+    "not_shrinking" (the pot isn't losing money, so it doesn't run out) or
+    "not_enough_data" (less than 7 days of history, so we don't guess).
+    """
+
+    balance: Decimal
+    status: str
+    run_out_date: datetime.date | None
+    daily_outflow: Decimal | None  # what the pot loses each day, on average
