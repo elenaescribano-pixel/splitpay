@@ -155,6 +155,31 @@ The things the flat buys (groceries, cleaning products, a new pan...) and who pa
 
 **Next steps (M3):** tests for all the endpoints; a fixed list of categories shared with Budgets. Later (M4): the expenses page; splits by percentage, by item and by income (they will still give their totals through `shares(session)`, so Settlements doesn't need to change).
 
+### Bills
+
+**Main entity:** `Bill` — the `bills` table stores the bill ID, category (electricity, water, internet or rent), description, amount, billing period (`period_start` and `period_end`), and `paid_by_id` linking to an existing member.
+
+**Calculated result:** Each member's share prorated by the number of days they lived in the flat during the billing period. Planned for a later milestone; not yet implemented.
+
+**Endpoints:**
+- `POST /api/bills` — creates a bill and saves it to the database (HTTP 201).
+- `GET /api/bills` — lists saved bills, most recent billing period first (HTTP 200).
+
+**Business rules:**
+- Categories: electricity, water, internet and rent.
+- Amounts must be positive and cannot have fractions of a cent.
+- The billing period end cannot precede its start.
+- `paid_by_id` must reference an existing member.
+- Money uses `Decimal` in Python and integer cents in SQLite.
+
+**Errors:**
+- HTTP 400 for invalid amounts, billing periods or nonexistent members.
+- HTTP 422 for invalid request fields, dates or unsupported categories.
+
+**Depends on:** Members for payer validation and future occupancy-based calculations, and the shared SQLAlchemy database.
+
+**Next steps:** Implement prorated shares, update/delete endpoints, automated tests, a Bills frontend page and Settlements integration.
+
 ### Budgets
 
 How much the flat wants to spend in each category every month (for example 150.00 on `food` in December), so that the members can see if they are spending too fast.
