@@ -1,0 +1,97 @@
+"""Tests for the split calculation (splits.py): only maths, no database."""
+
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from splitpay.expenses.splits import lived_there_on, split_equally
+from splitpay.members.models import Member
+
+# A member who lived in the flat from 1 to 30 November, both days included.
+# We don't save it in a database: lived_there_on only reads its dates.
+NOVEMBER_ONLY = Member(
+    name="Mads", move_in=date(2026, 11, 1), move_out=date(2026, 11, 30)
+)
+
+# A member who moved in on 1 September and still lives there.
+STILL_THERE = Member(name="Lorena", move_in=date(2026, 9, 1), move_out=None)
+
+
+# --- lived_there_on ---------------------------------------------------------
+
+
+def test_lived_there_in_the_middle():
+    assert lived_there_on(NOVEMBER_ONLY, date(2026, 11, 15))
+
+
+def test_the_move_in_day_counts():
+    assert lived_there_on(NOVEMBER_ONLY, date(2026, 11, 1))
+
+
+def test_the_move_out_day_counts():
+    assert lived_there_on(NOVEMBER_ONLY, date(2026, 11, 30))
+
+
+def test_before_moving_in():
+    assert not lived_there_on(NOVEMBER_ONLY, date(2026, 10, 31))
+
+
+def test_after_moving_out():
+    assert not lived_there_on(NOVEMBER_ONLY, date(2026, 12, 1))
+
+
+def test_still_lives_there():
+    assert lived_there_on(STILL_THERE, date(2027, 6, 1))
+
+
+# --- split_equally ----------------------------------------------------------
+
+
+def test_split_that_is_exact():
+    assert split_equally(Decimal("30.00"), [1, 2, 3]) == {
+        1: Decimal("10.00"),
+        2: Decimal("10.00"),
+        3: Decimal("10.00"),
+    }
+
+
+def test_the_cent_left_over_goes_to_the_first_member():
+    # 10.00 / 3 = 3.333...: one member pays 3.34 and the other two 3.33.
+    assert split_equally(Decimal("10.00"), [1, 2, 3]) == {
+        1: Decimal("3.34"),
+        2: Decimal("3.33"),
+        3: Decimal("3.33"),
+    }
+
+
+def test_two_cents_left_over():
+    # 0.05 / 3: 5 cents = 1 each, and 2 left over for the first two members.
+    assert split_equally(Decimal("0.05"), [1, 2, 3]) == {
+        1: Decimal("0.02"),
+        2: Decimal("0.02"),
+        3: Decimal("0.01"),
+    }
+
+
+def test_the_shares_always_add_up_to_the_amount():
+    for amount in ["10.00", "0.01", "99.99", "100.00", "7.31"]:
+        shares = split_equally(Decimal(amount), [1, 2, 3, 4, 5, 6, 7])
+        assert sum(shares.values()) == Decimal(amount)
+
+
+def test_only_one_member_pays_everything():
+    assert split_equally(Decimal("12.50"), [4]) == {4: Decimal("12.50")}
+
+
+def test_amounts_always_have_two_decimals():
+    # 3.00 and not 3: the API shows money with two decimals.
+    shares = split_equally(Decimal("6.00"), [1, 2])
+    assert str(shares[1]) == "3.00"
+
+
+def test_no_members_is_an_error():
+    # Felipe's suggestion in #20: with an empty list, divmod would divide by 0.
+    # pytest.raises checks that the code inside raises that error.
+    with pytest.raises(ValueError):
+        split_equally(Decimal("10.00"), [])

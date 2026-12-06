@@ -127,6 +127,10 @@ The things the flat buys (groceries, cleaning products, a new pan...) and who pa
 
 **Main entity:** `Expense` (table `expenses`). On `date`, the member `paid_by_id` paid `amount` for something described in `description`, in a `category` (for example `food`).
 
+**Calculated result**, worked out each time it is asked for (it isn't saved, so it is always right after a change or a delete):
+- The share of each expense: it is split equally between the members who lived in the flat on its date. The split is done in whole cents, and the cents left over go one by one to the first members, so the shares always add up to the amount: 10.00 split by 3 is 3.34 + 3.33 + 3.33.
+- `shares(session)` in `expenses/storage.py`: the total each member has to pay for all the expenses, for example `{1: Decimal("40.00"), 2: Decimal("40.00"), 3: Decimal("40.00")}`. Settlements uses it to work out who owes whom.
+
 **Endpoints:**
 
 | Method and route | What it does |
@@ -136,18 +140,20 @@ The things the flat buys (groceries, cleaning products, a new pan...) and who pa
 | `GET /api/expenses/{id}` | One expense (404 if it doesn't exist) |
 | `PUT /api/expenses/{id}` | Change an expense: send the whole expense again, like in `POST` (404 if it doesn't exist) |
 | `DELETE /api/expenses/{id}` | Delete an expense (204, or 404 if it doesn't exist) |
+| `GET /api/expenses/{id}/shares` | How much of that expense each member has to pay, for example `[{"member_id": 1, "amount": "3.34"}, ...]` (404 if it doesn't exist) |
 
 **Business rules:**
 - The amount is more than 0.
 - Money has cents, not fractions of a cent: 12.505 is not valid.
 - The member who paid has to exist.
+- The member who paid has to live in the flat on the date of the expense (between their `move_in` and `move_out`, both days included).
 - Changing an expense follows the same rules as adding one. If the new data breaks a rule, nothing is changed.
 
 **Errors:** 400 if a rule is broken; 404 if there is no expense with that id; 422 if a field is missing or has the wrong type (for example an empty description).
 
-**Depends on:** Members (`paid_by_id` is a foreign key to `members.id`).
+**Depends on:** Members (`paid_by_id` is a foreign key to `members.id`, and the split uses the `move_in` and `move_out` of each member). Settlements depends on Expenses through `shares(session)`.
 
-**Next steps (M3):** split each expense equally between the members who lived in the flat that day (the calculated result); give Settlements the total each member has to pay with `shares(session)`; the expenses page. Later (M4): splits by percentage, by item and by income.
+**Next steps (M3):** tests for all the endpoints; a fixed list of categories shared with Budgets. Later (M4): the expenses page; splits by percentage, by item and by income (they will still give their totals through `shares(session)`, so Settlements doesn't need to change).
 
 ### Budgets
 
