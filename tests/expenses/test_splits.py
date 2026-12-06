@@ -3,6 +3,8 @@
 from datetime import date
 from decimal import Decimal
 
+import pytest
+
 from splitpay.expenses.splits import lived_there_on, split_equally
 from splitpay.members.models import Member
 
@@ -86,3 +88,10 @@ def test_amounts_always_have_two_decimals():
     # 3.00 and not 3: the API shows money with two decimals.
     shares = split_equally(Decimal("6.00"), [1, 2])
     assert str(shares[1]) == "3.00"
+
+
+def test_no_members_is_an_error():
+    # Felipe's suggestion in #20: with an empty list, divmod would divide by 0.
+    # pytest.raises checks that the code inside raises that error.
+    with pytest.raises(ValueError):
+        split_equally(Decimal("10.00"), [])

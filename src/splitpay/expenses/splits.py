@@ -33,7 +33,14 @@ def split_equally(amount: Decimal, member_ids: list[int]) -> dict[int, Decimal]:
 
     Example: 10.00 between members 1, 2 and 3 gives
     {1: Decimal("3.34"), 2: Decimal("3.33"), 3: Decimal("3.33")}.
+
+    Raises ValueError if the list of members is empty.
     """
+    # With no members there is nobody to split between, and divmod below would
+    # divide by 0 and crash. An empty list is False in Python, so "not" catches it.
+    if not member_ids:
+        raise ValueError("there are no members to split the amount between")
+
     # We work in whole cents, like the database: 10.00 euros -> 1000 cents.
     # Whole numbers can't have rounding mistakes.
     total_cents = int(amount * 100)

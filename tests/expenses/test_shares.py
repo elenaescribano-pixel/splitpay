@@ -12,6 +12,8 @@ from splitpay.expenses import storage
 ANA = {"name": "Ana", "move_in": "2026-09-01"}
 BEN = {"name": "Ben", "move_in": "2026-09-01"}
 CARLA = {"name": "Carla", "move_in": "2026-11-15"}
+# Dani lived in the flat in September and October, and moved out on 31 October.
+DANI = {"name": "Dani", "move_in": "2026-09-01", "move_out": "2026-10-31"}
 
 
 def add_member(client, member):
@@ -47,6 +49,29 @@ def test_payer_who_did_not_live_there_yet_is_an_error(client):
     response = client.post("/api/expenses", json=expense("2026-11-01", "9.00", carla))
     assert response.status_code == 400
     assert "didn't live in the flat" in response.json()["detail"]
+
+
+def test_payer_who_already_moved_out_is_an_error(client):
+    # Felipe's suggestion in #20: Dani left on 31 October, so Dani can't pay on 1 Nov.
+    dani = add_member(client, DANI)
+    response = client.post("/api/expenses", json=expense("2026-11-01", "9.00", dani))
+    assert response.status_code == 400
+    assert "didn't live in the flat" in response.json()["detail"]
+
+
+def test_the_payer_rule_also_works_when_changing_an_expense(client):
+    # Felipe's suggestion in #20: the rule is in check_rules, so PUT uses it too.
+    ana = add_member(client, ANA)
+    carla = add_member(client, CARLA)  # she moves in on 15 November
+    expense_id = add_expense(client, "2026-11-01", "9.00", ana)
+
+    # We try to change who paid to Carla, on a day she didn't live there yet.
+    changed = expense("2026-11-01", "9.00", carla)
+    response = client.put(f"/api/expenses/{expense_id}", json=changed)
+
+    assert response.status_code == 400
+    # Nothing changed: Ana is still the one who paid.
+    assert client.get(f"/api/expenses/{expense_id}").json()["paid_by_id"] == ana
 
 
 # --- GET /api/expenses/{id}/shares ------------------------------------------
