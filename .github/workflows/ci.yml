@@ -1,0 +1,31 @@
+# Continuous integration: checks every pull request and every push to main.
+# If Ruff or a test fails, the pull request shows a red cross instead of a green tick.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  checks:
+    name: Ruff and tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Install Python and the dependencies (from uv.lock)
+        run: uv sync --locked
+
+      - name: Ruff (lint)
+        run: uv run ruff check .
+
+      - name: Ruff (format)
+        run: uv run ruff format --check .
+
+      - name: Tests
+        run: uv run pytest
