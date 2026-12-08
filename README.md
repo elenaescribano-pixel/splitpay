@@ -180,6 +180,52 @@ The things the flat buys (groceries, cleaning products, a new pan...) and who pa
 
 **Next steps:** Implement prorated shares, update/delete endpoints, automated tests, a Bills frontend page and Settlements integration.
 
+### Pot
+
+The money the flat keeps together for common things (cleaning products, toilet paper...), and when it is going to run out.
+
+**Main entity:** `PotMovement` (table `pot_movements`). On `date`, the member `member_id` put money into the pot (`amount` is positive) or took money out of it (`amount` is negative), for something described in `description`. The balance is not saved: it is the sum of all the movements.
+
+**Calculated result**, worked out each time it is asked for (it isn't saved, so it is always right after a change or a delete):
+- The balance: everything put in minus everything taken out.
+- The day the pot runs out, predicted like this:
+  1. We look at the last 30 days, today included. If the pot is newer than that, we look at the days after its first day: the money of the first day is the money the pot started with, not money that came in.
+  2. We add up the movements of those days (money in minus money out). If the total is 0 or more, the pot is not shrinking, so it doesn't run out.
+  3. If not, the pot loses on average `total / days` every day, and the balance lasts `balance / that average` days, rounded down. The day it runs out is today plus those days.
+  4. With less than 7 days of history there is no prediction.
+
+  For example: the pot has 210.00 and in the last 30 days 90.00 more were taken out than put in. That is 3.00 a day, so it runs out in 70 days. Movements after today don't count, because they haven't happened yet.
+
+**Endpoints:**
+
+| Method and route | What it does |
+|---|---|
+| `POST /api/pot` | Put money into the pot (positive amount) or take it out (negative amount) |
+| `GET /api/pot` | List the movements, the newest first |
+| `GET /api/pot/balance` | The balance and the prediction of when the pot runs out |
+| `GET /api/pot/{id}` | One movement (404 if it doesn't exist) |
+| `PUT /api/pot/{id}` | Change a movement: send the whole movement again, like in `POST` (404 if it doesn't exist) |
+| `DELETE /api/pot/{id}` | Delete a movement (204, or 404 if it doesn't exist) |
+
+`GET /api/pot/balance` answers for example:
+
+    {"balance": "210.00", "status": "shrinking", "run_out_date": "2027-02-18", "daily_outflow": "3.00"}
+
+`status` is `shrinking`, `not_shrinking` (`run_out_date` and `daily_outflow` are `null`: the pot doesn't run out) or `not_enough_data` (less than 7 days of history, so also `null`).
+
+**Business rules:**
+- The amount can't be 0.
+- Money has cents, not fractions of a cent: 12.505 is not valid.
+- The member has to exist.
+- The pot can't go below 0. This is checked when adding, when changing and when deleting: a movement can't take out more than there is, a deposit can't be changed to less (or deleted) if that money was already taken out, and a withdrawal can't be changed to a bigger one than the pot has.
+- Changing a movement follows the same rules as adding one. If the new data breaks a rule, nothing is changed.
+
+**Errors:** 400 if a rule is broken; 404 if there is no movement with that id; 422 if a field is missing or has the wrong type (for example an empty description or a date that isn't `YYYY-MM-DD`).
+
+**Depends on:** Members (`member_id` is a foreign key to `members.id`). Settlements can read the balance of the pot with the function `balance(session)` in `pot/storage.py`.
+
+**Next steps (M3):** the pot page. Later (M4): a prediction that also looks at the money that is put in every month; an alert when the pot is about to run out.
+
 ### Budgets
 
 How much the flat wants to spend in each category every month (for example 150.00 on `food` in December), so that the members can see if they are spending too fast.
