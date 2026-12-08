@@ -40,6 +40,40 @@ Out of scope for now: real payments between members, bank integrations and mobil
 ## Cross-module feature
 Settlements uses Expenses, Bills and Pot to calculate who owes whom, and the dashboard combines all modules.
 
+## Architecture
+
+One FastAPI app with one router per module, and one SQLite database shared by all the modules. Each module only talks to the database through its own `storage.py`, and the modules use each other through plain Python functions, like `shares(session)`.
+
+```mermaid
+flowchart TB
+    user["Browser: the pages and /docs"]
+
+    subgraph api["One FastAPI app (src/splitpay/main.py)"]
+        members["members"]
+        expenses["expenses"]
+        bills["bills"]
+        pot["pot"]
+        budgets["budgets"]
+        settlements["settlements"]
+    end
+
+    db[("One SQLite database (db.py)<br/>members, expenses, bills,<br/>pot, budgets, settlements tables")]
+
+    user -- "HTTP requests to /api/..." --> api
+    members & expenses & bills & pot & budgets & settlements --> db
+
+    expenses -- "who paid, who lived there that day" --> members
+    settlements -. "shares(session)" .-> expenses
+    settlements -. "shares(session)" .-> bills
+    settlements -. "balance" .-> pot
+    budgets -. "spent per category" .-> expenses
+```
+
+- Each box inside the app is a module folder with the same four files: `models.py`, `schemas.py`, `storage.py` and `router.py`. `main.py` adds each router with `app.include_router`.
+- Every table inherits from the same `Base` in `db.py`, so they are all in the same database file, `splitpay.db`.
+- All the other modules save who did something as a foreign key to `members.id`. Expenses also reads `move_in` and `move_out` to split each expense between the members who lived in the flat that day.
+- A solid arrow is a link that works now. A dashed arrow is a link planned for M3 and M4: `shares(session)` is already in Expenses, and Settlements will use it to work out who owes whom.
+
 ## Conventions
 
 These are the rules we all follow, so that all the modules fit together in one app.
