@@ -121,6 +121,41 @@ We use trunk-based development: there is only one main branch (`main`), and ever
 
 Each module has its own section, in the same order as the team table: Members, Expenses, Bills, Pot, Budgets and Settlements. Add yours in its place with a `### <Module>` heading, so that we don't get conflicts in this file.
 
+### Members
+
+The people who share the flat, and the days each one actually lived there.
+
+**Main entity:** `Member` (table `members`). The member called `name` lived in the flat from `move_in` until `move_out` (both days included). `move_out` is empty if they still live there.
+
+**Calculated result**, worked out each time it is asked for (it isn't saved, so it is always right after a change):
+- The days each member stayed in the flat in a month. For example, someone who moved in on 20 November stayed 11 days in November (20 to 30), and someone who still lives there counts until the end of the month.
+- `days_stayed(move_in, move_out, year, month)` in `members/storage.py` does the maths without the database, so other modules can use it. Bills can use it to prorate a bill by days.
+
+**Endpoints:**
+
+| Method and route | What it does |
+|---|---|
+| `POST /api/members` | Add a member |
+| `GET /api/members` | List the members, in the order they moved in |
+| `GET /api/members/{id}` | One member (404 if it doesn't exist) |
+| `PUT /api/members/{id}` | Change a member: send the whole member again, like in `POST` (404 if it doesn't exist) |
+| `DELETE /api/members/{id}` | Delete a member (204, or 404 if it doesn't exist) |
+| `GET /api/members/days?month=2026-11` | The days each member stayed that month, for example `[{"member_id": 1, "name": "Lorena", "month": "2026-11", "days": 30, "days_in_month": 30}, ...]` |
+
+The page at http://127.0.0.1:8000/members lists the members, lets you add, change and delete them, and shows the days in the flat for any month.
+
+**Business rules:**
+- The name can't be empty.
+- The move-out date can't be before the move-in date.
+- A member who already has expenses, bills or pot movements can't be deleted, because that data would be left without an owner.
+- Changing a member follows the same rules as adding one. If the new data breaks a rule, nothing is changed.
+
+**Errors:** 400 if a rule is broken or the month isn't `YYYY-MM`; 404 if there is no member with that id; 422 if a field is missing or has the wrong type (for example a date that isn't `YYYY-MM-DD`).
+
+**Depends on:** nothing. All the other modules depend on Members: they save who did something as a foreign key to `members.id`, and Expenses reads `move_in` and `move_out` to split each expense between the members who lived in the flat that day.
+
+**Next steps (M3):** Bills uses `days_stayed` to prorate each bill by days; the members page joins the frontend shell. Later (M4): the dashboard shows who lives in the flat each month.
+
 ### Expenses
 
 The things the flat buys (groceries, cleaning products, a new pan...) and who paid for each one.
