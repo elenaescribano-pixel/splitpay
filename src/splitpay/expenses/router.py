@@ -1,12 +1,14 @@
-"""The API of the expenses module: its endpoints under /api/expenses.
+"""The API of the expenses module: its endpoints under /api/expenses, and its page.
 
 Like api.py in the lab, but the endpoints belong to a router instead of the app:
 main.py adds this router to the app with app.include_router(router).
 """
 
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
 from splitpay.db import get_session
@@ -20,6 +22,10 @@ router = APIRouter(tags=["expenses"])
 # Every endpoint that receives "session: SessionDep" gets a database session:
 # FastAPI calls get_session() for each request and closes it at the end.
 SessionDep = Annotated[Session, Depends(get_session)]
+
+# The web page of the module: page.html, in the same folder as this file.
+# Path(__file__).parent is the folder of router.py (src/splitpay/expenses).
+PAGE = Path(__file__).parent / "page.html"
 
 
 # GET /api/expenses -> the list of all the expenses.
@@ -96,3 +102,12 @@ def get_expense_shares(expense_id: int, session: SessionDep) -> list[ShareOut]:
         ShareOut(member_id=member_id, amount=amount)
         for member_id, amount in shares.items()
     ]
+
+
+# GET /expenses -> the web page of the module (not part of the API).
+# response_class=HTMLResponse tells the browser it is a page, not JSON, and
+# include_in_schema=False keeps it out of the /docs page.
+@router.get("/expenses", response_class=HTMLResponse, include_in_schema=False)
+def expenses_page() -> str:
+    # read_text opens page.html and gives all its text.
+    return PAGE.read_text(encoding="utf-8")
