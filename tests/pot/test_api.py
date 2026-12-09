@@ -64,3 +64,15 @@ def test_taking_out_more_than_there_is_is_an_error(client_with_member):
     assert response.status_code == 400
     assert response.json()["detail"] == "the pot doesn't have enough money"
     assert len(client_with_member.get("/api/pot").json()) == 1
+
+
+# --- GET /pot: the web page -------------------------------------------------
+
+
+def test_the_pot_page(client):
+    response = client.get("/pot")
+
+    assert response.status_code == 200
+    # The answer is a web page (HTML), not JSON.
+    assert response.headers["content-type"].startswith("text/html")
+    assert "<h1>Pot</h1>" in response.text
