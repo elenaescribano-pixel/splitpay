@@ -128,6 +128,8 @@ Settlements needs to know how much each member has to pay in the other modules. 
 
 It gives, for each member id, the total that member has to pay, for example `{1: Decimal("40.00"), 2: Decimal("40.00")}`. Settlements only calls this function, and doesn't need to know how each module splits its money.
 
+The shares of each module add up to exactly its amounts, to the cent: 10.00 split by 3 is 3.34 + 3.33 + 3.33, not 3.33 three times. Settlements needs the balances to add up to exactly 0; otherwise the minimum transfers are off by a cent.
+
 The shares of each expense or bill must add up to its amount exactly, to the cent: 10.00 split by 3 is 3.34 + 3.33 + 3.33, not 3.33 three times. Otherwise the balances in Settlements don't add up to 0 and the transfers are off by a cent.
 
 ## How we work
@@ -211,6 +213,8 @@ The things the flat buys (groceries, cleaning products, a new pan...) and who pa
 | `DELETE /api/expenses/{id}` | Delete an expense (204, or 404 if it doesn't exist) |
 | `GET /api/expenses/{id}/shares` | How much of that expense each member has to pay, for example `[{"member_id": 1, "amount": "3.34"}, ...]` (404 if it doesn't exist) |
 
+The page at http://127.0.0.1:8000/expenses lists the expenses, lets you add, change and delete them (delete asks you to click twice), and shows how each expense is split.
+
 **Business rules:**
 - The amount is more than 0.
 - Money has cents, not fractions of a cent: 12.505 is not valid.
@@ -222,7 +226,7 @@ The things the flat buys (groceries, cleaning products, a new pan...) and who pa
 
 **Depends on:** Members (`paid_by_id` is a foreign key to `members.id`, and the split uses the `move_in` and `move_out` of each member). Settlements depends on Expenses through `shares(session)`.
 
-**Next steps (M3):** tests for all the endpoints; a fixed list of categories shared with Budgets. Later (M4): the expenses page; splits by percentage, by item and by income (they will still give their totals through `shares(session)`, so Settlements doesn't need to change).
+**Next steps (M3):** a fixed list of categories shared with Budgets; the expenses page joins the frontend shell. Later (M4): splits by percentage, by item and by income (they will still give their totals through `shares(session)`, so Settlements doesn't need to change).
 
 ### Bills
 
