@@ -247,6 +247,8 @@ The money the flat keeps together for common things (cleaning products, toilet p
 
 `status` is `shrinking`, `not_shrinking` (`run_out_date` and `daily_outflow` are `null`: the pot doesn't run out) or `not_enough_data` (less than 7 days of history, so also `null`).
 
+The page at http://127.0.0.1:8000/pot shows the balance and the prediction, lists the movements, and lets you add, change and delete them (delete asks you to click twice).
+
 **Business rules:**
 - The amount can't be 0.
 - Money has cents, not fractions of a cent: 12.505 is not valid.
@@ -258,7 +260,7 @@ The money the flat keeps together for common things (cleaning products, toilet p
 
 **Depends on:** Members (`member_id` is a foreign key to `members.id`). Settlements can read the balance of the pot with the function `balance(session)` in `pot/storage.py`.
 
-**Next steps (M3):** the pot page. Later (M4): a prediction that also looks at the money that is put in every month; an alert when the pot is about to run out.
+**Next steps (M4):** a prediction that also looks at the money that is put in every month; an alert when the pot is about to run out.
 
 ### Budgets
 
