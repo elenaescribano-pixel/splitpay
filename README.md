@@ -148,10 +148,16 @@ We use trunk-based development: there is only one main branch (`main`), and ever
 
         git pull origin main
 
-5. **When you finish, open a pull request** and write `Closes #<issue number>` in the description, so the issue closes by itself.
-6. **Another member reviews and approves it** before it goes into `main`. Only 1 approval is needed.
-7. **Merge it with a merge commit**, then delete the branch.
-8. **Update the board**: move your issue to In Progress when you start, and it moves to Done when your pull request is merged.
+5. **Before you push, run the same checks as the CI**, so it doesn't surprise you:
+
+        uv run ruff check .
+        uv run ruff format .
+        uv run pytest
+
+6. **When you finish, open a pull request** and write `Closes #<issue number>` in the description, so the issue closes by itself. The CI (GitHub Actions) runs Ruff and the tests on it: you see a green tick if they pass, or a red cross and **Details** to see what failed.
+7. **Another member reviews and approves it**, and the CI check **Ruff and tests** is green, before it goes into `main`. Only 1 approval is needed.
+8. **Merge it with a merge commit**, then delete the branch.
+9. **Update the board**: move your issue to In Progress when you start, and it moves to Done when your pull request is merged.
 
 ## Modules
 
