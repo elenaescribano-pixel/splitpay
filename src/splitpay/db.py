@@ -9,16 +9,14 @@ This file has four things that all modules use:
 4. get_session: gives each API request a way to read and write the database.
 """
 
-import os
 from decimal import Decimal
 
 from sqlalchemy import Integer, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session
 from sqlalchemy.types import TypeDecorator
 
-# Where the database is. If nobody sets the DATABASE_URL environment variable,
-# we use a file called splitpay.db in the project folder.
-DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///splitpay.db")
+# Where the database is: it comes from settings.py, with the other settings.
+from splitpay.settings import DATABASE_URL
 
 
 # ---------------------------------------------------------------------------
