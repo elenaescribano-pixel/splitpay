@@ -148,7 +148,7 @@ We use trunk-based development: there is only one main branch (`main`), and ever
 
         git pull origin main
 
-5. **Before you push, run the same checks as the CI**, so it doesn't surprise you:
+5. **Before you push, run the same checks as the CI**, and commit the changes that `ruff format` makes, so it doesn't surprise you:
 
         uv run ruff check .
         uv run ruff format .
