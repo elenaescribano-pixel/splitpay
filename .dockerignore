@@ -1,0 +1,20 @@
+# What Docker leaves out when it builds the image (like .gitignore, for Docker).
+
+# Git and GitHub: history and CI, not needed to run the API.
+.git/
+.github/
+
+# The local virtual environment: built for macOS, the image makes its own for Linux.
+.venv/
+
+# Caches of Python, pytest and Ruff.
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Local databases and secrets: they must never end up inside the image.
+*.db
+.env
+
+# The tests don't run in the image (the CI runs them).
+tests/
