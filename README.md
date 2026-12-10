@@ -368,6 +368,32 @@ Payments between members to settle up, and which ones are overdue.
 
 Then open http://127.0.0.1:8000/docs to try the endpoints.
 
+## How to start the app with Docker
+
+`docker compose up` starts the whole app in containers: the API (`api`) and a PostgreSQL database (`db`). You only need [Docker Desktop](https://www.docker.com/products/docker-desktop/); Python and uv are inside the image.
+
+1. Create your `.env` from the example, and change the password in it:
+
+        cp .env.example .env
+
+2. Build the image and start everything:
+
+        docker compose up --build
+
+3. Open http://localhost:8000/docs, or a module page like http://localhost:8000/members.
+
+Stop it with `Ctrl+C`, or with `docker compose down` from another terminal. The data stays in the `pgdata` volume, so it is still there the next time you start. `docker compose down -v` deletes the volume and all the data.
+
+**Configuration:** the settings come from environment variables, read in `src/splitpay/settings.py`. Each one has a default, so `uv run fastapi dev` keeps working without Docker, with SQLite.
+
+| Variable | What it is | Default (without Docker) | In Docker |
+|---|---|---|---|
+| `DATABASE_URL` | Where the database is | `sqlite:///splitpay.db` | PostgreSQL in the `db` container (set in `compose.yaml`) |
+| `CORS_ORIGINS` | The web pages (origins) allowed to call the API from a browser, separated by commas | `http://localhost:5500,http://127.0.0.1:5500` | The default, until the nginx frontend is added |
+| `POSTGRES_PASSWORD` | The password of the database | — | From your `.env`. Never commit `.env`, only `.env.example` |
+
+**Files:** `Dockerfile` (the image of the API), `.dockerignore` (what stays out of the image), `compose.yaml` (the services) and `.env.example` (the variables you have to set).
+
 ## How to run the tests
 
     uv run pytest
