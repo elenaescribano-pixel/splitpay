@@ -17,7 +17,7 @@ from splitpay.settlements.schemas import NewSettlement, SettlementOut
 from splitpay.settlements.transfers import minimum_transfers
 
 # ---------------------------------------------------------------------------
-# Create, read and delete
+# Create, read, change and delete
 # ---------------------------------------------------------------------------
 
 
@@ -58,6 +58,26 @@ def load_settlements(session: Session) -> list[Settlement]:
 def get_settlement(session: Session, settlement_id: int) -> Settlement | None:
     """One settlement, or None if there is no settlement with that id."""
     return session.get(Settlement, settlement_id)
+
+
+def update_settlement(
+    session: Session, settlement: Settlement, new: NewSettlement
+) -> Settlement:
+    """Changes a settlement, only while it is pending.
+
+    The whole settlement is sent again, like when it is created, with the same
+    rules. If something is wrong, nothing is changed.
+    """
+    if settlement.sent_on is not None or settlement.received_on is not None:
+        raise ValueError("only a pending settlement can be changed")
+    check_rules(session, new)
+    settlement.from_member_id = new.from_member_id
+    settlement.to_member_id = new.to_member_id
+    settlement.amount = new.amount
+    settlement.due_date = new.due_date
+    session.commit()
+    session.refresh(settlement)
+    return settlement
 
 
 def delete_settlement(session: Session, settlement: Settlement) -> None:

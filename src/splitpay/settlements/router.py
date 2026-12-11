@@ -120,6 +120,18 @@ def mark_received(
     return storage.to_out(settlement, today)
 
 
+@router.put("/api/settlements/{settlement_id}")
+def change_settlement(
+    settlement_id: int, new: NewSettlement, session: SessionDep, today: TodayDep
+) -> SettlementOut:
+    settlement = find_settlement(session, settlement_id)
+    try:
+        settlement = storage.update_settlement(session, settlement, new)
+    except ValueError as error:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from None
+    return storage.to_out(settlement, today)
+
+
 @router.delete(
     "/api/settlements/{settlement_id}", status_code=status.HTTP_204_NO_CONTENT
 )
