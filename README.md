@@ -402,6 +402,7 @@ The pages of the app are in `frontend/`, as plain HTML, CSS and JavaScript files
         config.js    -> API_BASE, the address of the API (the only line to change when the API moves)
         style.css    -> the common style of every page
         nav.js       -> the navigation bar, the same on every page
+        members.html -> the Members page: the example to follow for the page of your module
 
 To run it, start the API (above) and, in another terminal:
 
