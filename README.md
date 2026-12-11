@@ -66,7 +66,7 @@ flowchart TB
     settlements -- "who paid, shares(session)" --> expenses
     settlements -. "shares(session)" .-> bills
     settlements -- "deposits, shares(session)" --> pot
-    budgets -. "spent per category" .-> expenses
+    budgets -- "spent per category" --> expenses
 ```
 
 - Each box inside the app is a module folder with the same four files: `models.py`, `schemas.py`, `storage.py` and `router.py`. `main.py` adds each router with `app.include_router`.
