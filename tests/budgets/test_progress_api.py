@@ -9,7 +9,12 @@ from splitpay.main import app
 
 TODAY = datetime.date(2026, 12, 10)  # 10 of the 31 days of December have passed
 FOOD = {"category": "food", "month": "2026-12", "amount": "310.00", "created_by_id": 1}
-RENT = {"category": "rent", "month": "2026-12", "amount": "900.00", "created_by_id": 1}
+LEISURE = {
+    "category": "leisure",
+    "month": "2026-12",
+    "amount": "60.00",
+    "created_by_id": 1,
+}
 
 
 def add(client, route, data):
@@ -74,13 +79,13 @@ def test_without_a_month_it_is_the_current_month(flat):
 
 
 def test_a_budget_with_no_expenses_has_spent_nothing(flat):
-    add(flat, "/api/budgets", RENT)
+    add(flat, "/api/budgets", LEISURE)
 
     progress = flat.get("/api/budgets/progress", params={"month": "2026-12"}).json()
 
-    rent = next(b for b in progress if b["category"] == "rent")
-    assert rent["spent"] == "0.00"
-    assert rent["pace"] == "on_track"
+    leisure = next(b for b in progress if b["category"] == "leisure")
+    assert leisure["spent"] == "0.00"
+    assert leisure["pace"] == "on_track"
 
 
 def test_a_month_without_budgets_is_an_empty_list(flat):
