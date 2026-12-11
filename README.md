@@ -66,13 +66,13 @@ flowchart TB
     settlements -- "who paid, shares(session)" --> expenses
     settlements -. "shares(session)" .-> bills
     settlements -- "deposits, shares(session)" --> pot
-    budgets -. "spent per category" .-> expenses
+    budgets -- "spent per category" --> expenses
 ```
 
 - Each box inside the app is a module folder with the same four files: `models.py`, `schemas.py`, `storage.py` and `router.py`. `main.py` adds each router with `app.include_router`.
 - Every table inherits from the same `Base` in `db.py`, so they are all in the same database (with SQLite, that's the file `splitpay.db`).
 - All the other modules save who did something as a foreign key to `members.id`. Expenses also reads `move_in` and `move_out` to split each expense between the members who lived in the flat that day.
-- A solid arrow is a link that works now. A dashed arrow is a link planned for M3 and M4: `shares(session)` is already in Expenses, and Settlements will use it to work out who owes whom.
+- A solid arrow is a link that works now. A dashed arrow is a link planned for M3: Settlements will also read `shares(session)` from Bills, and Budgets will read Expenses to add up what was spent.
 
 ## Conventions
 
@@ -324,12 +324,15 @@ How much the flat wants to spend in each category every month (for example 150.0
 
 For example: 310.00 for `food` in December (31 days) is 10.00 a day. On 10 December, with 80.00 spent, that's 25.8 % spent, 100.00 expected by now, pace `on_track`, and a forecast of 248.00 (8.00 a day).
 
+What was spent comes from Expenses: `spent_by_category(session, month)` in `budgets/storage.py` adds up, with `load_expenses()` of Expenses, the expenses of each category whose date is in that month. `GET /api/budgets/progress` gives the result for every budget of a month.
+
 **Endpoints:**
 
 | Method and route | What it does |
 |---|---|
 | `POST /api/budgets` | Add a budget |
 | `GET /api/budgets` | List the budgets, the most recent month first, then by category |
+| `GET /api/budgets/progress?month=2026-12` | How every budget of that month is going today: its data plus `spent`, `percent_spent`, `expected_by_now`, `forecast` and `pace` (without `month`, the current month) |
 | `GET /api/budgets/{id}` | One budget (404 if it doesn't exist) |
 | `PUT /api/budgets/{id}` | Change a budget: send the whole budget again, like in `POST` (404 if it doesn't exist) |
 | `DELETE /api/budgets/{id}` | Delete a budget (204, or 404 if it doesn't exist) |
@@ -376,7 +379,7 @@ Payments between members to settle up, and which ones are overdue.
 | `PUT /api/settlements/{id}` | Change a pending settlement: send the whole settlement again, like in `POST` (404 if it doesn't exist) |
 | `DELETE /api/settlements/{id}` | Delete a pending settlement |
 
-The page at http://127.0.0.1:8000/settlements shows the balances, creates the minimum transfers with the due date you choose, and lists the transfers with their status (overdue ones in red). From the list you can mark a transfer as sent or received, and delete a pending one (delete asks you to click twice).
+The page `frontend/settlements.html` (http://localhost:8080/settlements.html with Docker, see [The web frontend](#the-web-frontend)) shows the balances, creates the minimum transfers with the due date you choose, and lists the transfers with their status (overdue ones in red). From the list you can mark a transfer as sent or received, and delete a pending one (delete asks you to click twice).
 
 **Business rules:**
 - What counts is the day the money **arrives**, not the day it is sent: the receiver needs to be able to use the money. So a settlement that was sent but not received can be overdue.
@@ -391,7 +394,7 @@ The page at http://127.0.0.1:8000/settlements shows the balances, creates the mi
 
 **Depends on:** Members (both members are foreign keys to `members.id`); Expenses (`load_expenses` and `shares`) and Pot (`deposits` and `shares`) for the balances.
 
-**Next steps (M3):** add Bills to the balances when it has its `shares(session)`; the settlements page joins the frontend shell. Later (M4): a penalty for late payments; partial payments.
+**Next steps (M3):** add Bills to the balances when it has its `shares(session)`. Later (M4): a penalty for late payments; partial payments.
 
 ## How to start the API
 
