@@ -30,3 +30,29 @@ def create_budget(new: NewBudget, session: SessionDep) -> BudgetOut:
     except ValueError as error:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from None
     return budget
+
+
+# GET /api/budgets/3 -> the budget with id 3 (404 if there is none).
+@router.get("/api/budgets/{budget_id}")
+def get_budget(budget_id: int, session: SessionDep) -> BudgetOut:
+    budget = storage.get_budget(session, budget_id)
+    if budget is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, f"there is no budget {budget_id}"
+        )
+    return budget
+
+
+# PUT /api/budgets/3 -> changes the budget with id 3.
+# It receives the whole budget (the same as POST), not only what changes.
+@router.put("/api/budgets/{budget_id}")
+def change_budget(budget_id: int, new: NewBudget, session: SessionDep) -> BudgetOut:
+    try:
+        budget = storage.update_budget(session, budget_id, new)
+    except ValueError as error:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from None
+    if budget is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, f"there is no budget {budget_id}"
+        )
+    return budget
