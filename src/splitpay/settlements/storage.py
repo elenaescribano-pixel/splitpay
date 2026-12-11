@@ -9,6 +9,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from splitpay.bills import storage as bills_storage
 from splitpay.expenses import storage as expenses_storage
 from splitpay.members.models import Member
 from splitpay.pot import storage as pot_storage
@@ -206,11 +207,17 @@ def balances(session: Session) -> dict[int, Decimal]:
     # What each member paid: their expenses and their deposits into the pot.
     for expense in expenses_storage.load_expenses(session):
         totals[expense.paid_by_id] += expense.amount
+    for bill in bills_storage.load_bills(session):
+        totals[bill.paid_by_id] += bill.amount
     for member_id, amount in pot_storage.deposits(session).items():
         totals[member_id] += amount
 
     # Minus what each member had to pay: their shares (shares() of each module).
-    for shares in (expenses_storage.shares(session), pot_storage.shares(session)):
+    for shares in (
+        expenses_storage.shares(session),
+        bills_storage.shares(session),
+        pot_storage.shares(session),
+    ):
         for member_id, amount in shares.items():
             totals[member_id] -= amount
 

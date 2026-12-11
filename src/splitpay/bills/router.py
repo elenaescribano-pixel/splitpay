@@ -1,21 +1,17 @@
 """FastAPI routes for household bills."""
 
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
 from splitpay.bills import storage
-from splitpay.bills.schemas import BillOut, NewBill
+from splitpay.bills.schemas import BillOut, NewBill, ShareOut
 from splitpay.db import get_session
 
 router = APIRouter(tags=["bills"])
 
 SessionDep = Annotated[Session, Depends(get_session)]
-# The Bills HTML page lives in the same folder as this router.
-PAGE = Path(__file__).parent / "page.html"
 
 
 @router.get("/api/bills")
@@ -38,7 +34,67 @@ def create_bill(new: NewBill, session: SessionDep) -> BillOut:
     return bill
 
 
-@router.get("/bills", response_class=HTMLResponse, include_in_schema=False)
-def bills_page() -> str:
-    """Serve the Bills frontend page."""
-    return PAGE.read_text(encoding="utf-8")
+@router.get("/api/bills/{bill_id}")
+def get_bill(bill_id: int, session: SessionDep) -> BillOut:
+    """Return one household bill."""
+    bill = storage.get_bill(session, bill_id)
+
+    if bill is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"there is no bill {bill_id}",
+        )
+
+    return bill
+
+
+@router.put("/api/bills/{bill_id}")
+def change_bill(bill_id: int, new: NewBill, session: SessionDep) -> BillOut:
+    """Update an existing household bill."""
+    try:
+        bill = storage.update_bill(session, bill_id, new)
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(error),
+        ) from None
+
+    if bill is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"there is no bill {bill_id}",
+        )
+
+    return bill
+
+
+@router.delete(
+    "/api/bills/{bill_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_bill(bill_id: int, session: SessionDep) -> None:
+    """Delete an existing household bill."""
+    if not storage.delete_bill(session, bill_id):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"there is no bill {bill_id}",
+        )
+
+
+@router.get("/api/bills/{bill_id}/shares")
+def get_bill_shares(bill_id: int, session: SessionDep) -> list[ShareOut]:
+    """Return each member's prorated share of one household bill."""
+    bill = storage.get_bill(session, bill_id)
+
+    if bill is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"there is no bill {bill_id}",
+        )
+
+    shares = storage.bill_shares(session, bill)
+
+    return [
+        ShareOut(member_id=member_id, amount=amount)
+        for member_id, amount in shares.items()
+    ]
