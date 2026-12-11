@@ -134,9 +134,3 @@ def test_days_per_member(client):
 def test_days_with_a_wrong_month_is_an_error(client):
     response = client.get("/api/members/days", params={"month": "2026-13"})
     assert response.status_code == 400
-
-
-def test_the_members_page_loads(client):
-    response = client.get("/members")
-    assert response.status_code == 200
-    assert "text/html" in response.headers["content-type"]

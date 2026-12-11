@@ -184,7 +184,7 @@ The people who share the flat, and the days each one actually lived there.
 | `DELETE /api/members/{id}` | Delete a member (204, or 404 if it doesn't exist) |
 | `GET /api/members/days?month=2026-11` | The days each member stayed that month, for example `[{"member_id": 1, "name": "Lorena", "month": "2026-11", "days": 30, "days_in_month": 30}, ...]` |
 
-The page at http://127.0.0.1:8000/members lists the members, lets you add, change and delete them, and shows the days in the flat for any month.
+The page `frontend/members.html` (http://localhost:8080/members.html with Docker) lists the members, lets you add, change and delete them, and shows the days in the flat for any month. It is the first page in the frontend shell, and the example for the other modules.
 
 **Business rules:**
 - The name can't be empty.
@@ -196,7 +196,7 @@ The page at http://127.0.0.1:8000/members lists the members, lets you add, chang
 
 **Depends on:** nothing. All the other modules depend on Members: they save who did something as a foreign key to `members.id`, and Expenses reads `move_in` and `move_out` to split each expense between the members who lived in the flat that day.
 
-**Next steps (M3):** Bills uses `days_stayed` to prorate each bill by days; the members page joins the frontend shell. Later (M4): the dashboard shows who lives in the flat each month.
+**Next steps (M3):** Bills uses `days_stayed` to prorate each bill by days. Later (M4): the dashboard shows who lives in the flat each month.
 
 ### Expenses
 
@@ -406,6 +406,7 @@ The pages of the app are in `frontend/`, as plain HTML, CSS and JavaScript files
         config.js    -> API_BASE, the address of the API (the only line to change when the API moves)
         style.css    -> the common style of every page
         nav.js       -> the navigation bar, the same on every page
+        members.html -> the Members page: the example to follow for the page of your module
 
 To run it, start the API (above) and, in another terminal:
 
