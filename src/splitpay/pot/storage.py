@@ -6,6 +6,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from splitpay.expenses.splits import lived_there_on, split_equally
 from splitpay.members.models import Member
 from splitpay.pot.forecast import predict_run_out
 from splitpay.pot.models import PotMovement
@@ -134,3 +135,41 @@ def delete_movement(session: Session, movement_id: int) -> bool:
     session.delete(movement)
     session.commit()
     return True
+
+
+# ---------------------------------------------------------------------------
+# For Settlements: the pot counts like a shared expense (agreed with Felipe).
+# Every deposit is money its member paid for the flat, split equally between
+# the members who lived there that day. Money taken out doesn't count: it is
+# spent on flat things, with money that already belongs to everybody.
+# ---------------------------------------------------------------------------
+def deposits(session: Session) -> dict[int, Decimal]:
+    """The money each member put into the pot: {member id: euros}.
+
+    Every member appears, with 0.00 if they never put money in.
+    """
+    totals = {member.id: Decimal("0.00") for member in session.scalars(select(Member))}
+    for movement in load_movements(session):
+        if movement.amount > 0:
+            totals[movement.member_id] += movement.amount
+    return totals
+
+
+def shares(session: Session) -> dict[int, Decimal]:
+    """Each member's share of all the deposits: {member id: euros}.
+
+    Like shares() in Expenses: every deposit is split equally, to the cent,
+    between the members who lived in the flat on the day of the deposit.
+    """
+    members = list(session.scalars(select(Member).order_by(Member.id)))
+    totals = {member.id: Decimal("0.00") for member in members}
+    for movement in load_movements(session):
+        if movement.amount <= 0:
+            continue  # money taken out doesn't count
+        living = [m.id for m in members if lived_there_on(m, movement.date)]
+        # If nobody lived there that day, the member who put it in keeps it all.
+        if not living:
+            living = [movement.member_id]
+        for member_id, amount in split_equally(movement.amount, living).items():
+            totals[member_id] += amount
+    return totals
