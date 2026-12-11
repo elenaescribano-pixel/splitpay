@@ -337,6 +337,8 @@ What was spent comes from Expenses: `spent_by_category(session, month)` in `budg
 | `PUT /api/budgets/{id}` | Change a budget: send the whole budget again, like in `POST` (404 if it doesn't exist) |
 | `DELETE /api/budgets/{id}` | Delete a budget (204, or 404 if it doesn't exist) |
 
+The page `frontend/budgets.html` (http://localhost:8080/budgets.html with Docker, see [The web frontend](#the-web-frontend)) lets you add, change and delete budgets (delete asks you to click twice), and shows how every budget of a month is going: what was spent, a progress bar (green on track, orange too fast, red over the budget), the pace and the forecast.
+
 **Business rules:**
 - The amount is more than 0.
 - Money has cents, not fractions of a cent: 12.505 is not valid.
@@ -349,7 +351,7 @@ What was spent comes from Expenses: `spent_by_category(session, month)` in `budg
 
 **Depends on:** Members (`created_by_id` is a foreign key to `members.id`). In M3 it also reads Expenses, to add up what was spent.
 
-**Next steps (M3):** the calculated result for each budget: how much was spent (the expenses of that category and month), the % spent, the pace (spending faster or slower than the days of the month that have passed) and the forecast of the total at the end of the month; the budgets page. Later (M4): alerts when a category goes over its pace.
+**Next steps (M4):** alerts when a category goes over its pace.
 
 ### Settlements
 
