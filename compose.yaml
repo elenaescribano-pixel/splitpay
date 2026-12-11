@@ -8,6 +8,9 @@ services:
       # The host is "db": the name of the service below. Compose gives every
       # service a name that the other containers can reach.
       DATABASE_URL: postgresql://splitpay:${POSTGRES_PASSWORD}@db:5432/splitpay
+      # The page served by the web service (nginx, port 8080) calls the API from
+      # the browser, so the API has to allow that origin (CORS).
+      CORS_ORIGINS: http://localhost:8080,http://127.0.0.1:8080
     ports:
       - "8000:8000"
     depends_on:
@@ -33,6 +36,17 @@ services:
       interval: 2s
       timeout: 5s
       retries: 15
+      
+  # The web frontend: nginx serves the files of frontend/ on port 8080.
+  web:
+    image: nginx:1.29-alpine
+    volumes:
+      # :ro = read-only: nginx can read the pages but never change them.
+      - ./frontend:/usr/share/nginx/html:ro
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
 
 volumes:
   pgdata:
