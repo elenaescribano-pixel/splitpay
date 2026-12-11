@@ -312,6 +312,13 @@ The page at http://127.0.0.1:8000/pot shows the balance and the prediction, list
 How much the flat wants to spend in each category every month (for example 150.00 on `food` in December), so that the members can see if they are spending too fast.
 
 **Main entity:** `Budget` (table `budgets`). For the `month` (written `YYYY-MM`), the flat plans to spend at most `amount` in the `category` (the same categories as Expenses, for example `food`). `created_by_id` is the member who created it.
+**Calculated result**, worked out each time it is asked for (it isn't saved, so it is always right after a change), in `budgets/progress.py`, without the database:
+- **% spent:** what was spent in the category that month, as a percentage of the budget.
+- **Expected by now:** what the budget allows for the days of the month that have passed, if the money were spent evenly every day. Today counts as passed.
+- **Pace:** `on_track` if what was spent is not more than expected by now, `too_fast` if it is more, `over` if it is more than the whole budget, and `not_started` before the month.
+- **Forecast:** what will be spent by the end of the month at the same daily rate.
+
+For example: 310.00 for `food` in December (31 days) is 10.00 a day. On 10 December, with 80.00 spent, that's 25.8 % spent, 100.00 expected by now, pace `on_track`, and a forecast of 248.00 (8.00 a day).
 
 **Endpoints:**
 
