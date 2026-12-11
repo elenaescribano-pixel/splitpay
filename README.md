@@ -319,18 +319,21 @@ How much the flat wants to spend in each category every month (for example 150.0
 |---|---|
 | `POST /api/budgets` | Add a budget |
 | `GET /api/budgets` | List the budgets, the most recent month first, then by category |
+| `GET /api/budgets/{id}` | One budget (404 if it doesn't exist) |
+| `PUT /api/budgets/{id}` | Change a budget: send the whole budget again, like in `POST` (404 if it doesn't exist) |
 
 **Business rules:**
 - The amount is more than 0.
 - Money has cents, not fractions of a cent: 12.505 is not valid.
 - The member who created it has to exist.
 - Only one budget per category and month: a second `food` budget for `2026-12` is refused.
+- Changing a budget follows the same rules as adding one. If the new data breaks a rule, nothing is changed.
 
-**Errors:** 400 if a rule is broken; 422 if a field is missing or has the wrong type (for example an empty category, or a month that isn't `YYYY-MM`, like `2026-13`).
+**Errors:** 400 if a rule is broken; 404 if there is no budget with that id; 422 if a field is missing or has the wrong type (for example an empty category, or a month that isn't `YYYY-MM`, like `2026-13`).
 
 **Depends on:** Members (`created_by_id` is a foreign key to `members.id`). In M3 it also reads Expenses, to add up what was spent.
 
-**Next steps (M3):** read, change and delete a budget; the calculated result for each budget: how much was spent (the expenses of that category and month), the % spent, the pace (spending faster or slower than the days of the month that have passed) and the forecast of the total at the end of the month; the budgets page. Later (M4): alerts when a category goes over its pace.
+**Next steps (M3):** read, delete a budget; the calculated result for each budget: how much was spent (the expenses of that category and month), the % spent, the pace (spending faster or slower than the days of the month that have passed) and the forecast of the total at the end of the month; the budgets page. Later (M4): alerts when a category goes over its pace.
 
 ### Settlements
 
