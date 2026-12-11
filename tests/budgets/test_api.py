@@ -79,3 +79,61 @@ def test_a_missing_category_is_an_error(client_with_member):
     response = client_with_member.post("/api/budgets", json=budget)
 
     assert response.status_code == 422
+
+
+def test_read_one_budget(client_with_member):
+    created = client_with_member.post("/api/budgets", json=FOOD).json()
+
+    response = client_with_member.get(f"/api/budgets/{created['id']}")
+
+    assert response.status_code == 200
+    assert response.json() == created
+
+
+def test_read_a_budget_that_does_not_exist(client):
+    response = client.get("/api/budgets/99")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "there is no budget 99"
+
+
+def test_change_a_budget(client_with_member):
+    created = client_with_member.post("/api/budgets", json=FOOD).json()
+    changed = {**FOOD, "amount": "180.00"}
+
+    response = client_with_member.put(f"/api/budgets/{created['id']}", json=changed)
+
+    assert response.status_code == 200
+    assert response.json() == {**changed, "id": created["id"]}
+    assert client_with_member.get("/api/budgets").json() == [response.json()]
+
+
+def test_change_to_the_category_and_month_of_another_budget_is_an_error(
+    client_with_member,
+):
+    client_with_member.post("/api/budgets", json=FOOD)
+    cleaning = client_with_member.post(
+        "/api/budgets", json={**FOOD, "category": "cleaning"}
+    ).json()
+
+    response = client_with_member.put(f"/api/budgets/{cleaning['id']}", json=FOOD)
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "there is already a budget for food in 2026-12"
+
+
+def test_change_with_a_wrong_amount_changes_nothing(client_with_member):
+    created = client_with_member.post("/api/budgets", json=FOOD).json()
+
+    response = client_with_member.put(
+        f"/api/budgets/{created['id']}", json={**FOOD, "amount": "0"}
+    )
+
+    assert response.status_code == 400
+    assert client_with_member.get(f"/api/budgets/{created['id']}").json() == created
+
+
+def test_change_a_budget_that_does_not_exist(client_with_member):
+    response = client_with_member.put("/api/budgets/99", json=FOOD)
+
+    assert response.status_code == 404
