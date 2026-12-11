@@ -8,7 +8,11 @@ that aren't received yet, because they are already planned.
 import datetime
 from decimal import Decimal
 
+import pytest
+
+from splitpay.main import app
 from splitpay.settlements import storage
+from splitpay.settlements.router import get_today
 from splitpay.settlements.schemas import NewSettlement
 
 TODAY = datetime.date(2026, 12, 11)
@@ -105,3 +109,69 @@ def test_a_pending_settlement_doesnt_count_yet(client, session):
         ben: Decimal("0.00"),
         carla: Decimal("-10.00"),
     }
+
+
+# --- The API: GET /api/settlements/balances and POST /api/settlements/transfers
+
+
+@pytest.fixture
+def pretend_today(client):
+    """The API sees TODAY (11 December 2026) as today."""
+    app.dependency_overrides[get_today] = lambda: TODAY
+
+
+def test_get_the_balances(client, pretend_today):
+    ana, ben, carla = flat_with_three_members(client)
+
+    response = client.get("/api/settlements/balances")
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {"member_id": ana, "balance": "20.00"},
+        {"member_id": ben, "balance": "-10.00"},
+        {"member_id": carla, "balance": "-10.00"},
+    ]
+
+
+def test_create_the_minimum_transfers(client, pretend_today):
+    ana, ben, carla = flat_with_three_members(client)
+
+    response = client.post(
+        "/api/settlements/transfers", json={"due_date": "2026-12-20"}
+    )
+
+    assert response.status_code == 201
+    created = response.json()
+    # Ben and Carla owe the same, so Ben (the lowest id) goes first.
+    assert [(s["from_member_id"], s["to_member_id"], s["amount"]) for s in created] == [
+        (ben, ana, "10.00"),
+        (carla, ana, "10.00"),
+    ]
+    assert all(s["status"] == "pending" for s in created)
+    assert all(s["due_date"] == "2026-12-20" for s in created)
+
+
+def test_the_transfers_are_not_created_twice(client, pretend_today):
+    flat_with_three_members(client)
+    client.post("/api/settlements/transfers", json={"due_date": "2026-12-20"})
+
+    # Nothing was received yet, but everything is already planned.
+    response = client.post(
+        "/api/settlements/transfers", json={"due_date": "2026-12-20"}
+    )
+
+    assert response.status_code == 201
+    assert response.json() == []
+    assert len(client.get("/api/settlements").json()) == 2
+
+
+def test_the_due_date_cant_be_in_the_past(client, pretend_today):
+    flat_with_three_members(client)
+
+    response = client.post(
+        "/api/settlements/transfers", json={"due_date": "2026-12-10"}
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "the due date can't be in the past"
+    assert client.get("/api/settlements").json() == []

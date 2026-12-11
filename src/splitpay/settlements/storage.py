@@ -14,6 +14,7 @@ from splitpay.members.models import Member
 from splitpay.pot import storage as pot_storage
 from splitpay.settlements.models import Settlement
 from splitpay.settlements.schemas import NewSettlement, SettlementOut
+from splitpay.settlements.transfers import minimum_transfers
 
 # ---------------------------------------------------------------------------
 # Create, read and delete
@@ -217,3 +218,30 @@ def add_settlement_to(totals: dict[int, Decimal], settlement: Settlement) -> Non
     """Counts a settlement: the payer has paid more, the receiver is owed less."""
     totals[settlement.from_member_id] += settlement.amount
     totals[settlement.to_member_id] -= settlement.amount
+
+
+# ---------------------------------------------------------------------------
+# Minimum transfers: the settlements that leave everybody even
+# ---------------------------------------------------------------------------
+def create_transfers(
+    session: Session, due_date: datetime.date, today: datetime.date
+) -> list[Settlement]:
+    """Saves the minimum transfers as pending settlements, and returns them.
+
+    They settle balances_to_plan(): the settlements already planned are not
+    asked for again. The user chooses the due date; it can't be in the past.
+    If everybody is even, nothing is created and the list is empty.
+    """
+    if due_date < today:
+        raise ValueError("the due date can't be in the past")
+
+    created = []
+    for transfer in minimum_transfers(balances_to_plan(session)):
+        new = NewSettlement(
+            from_member_id=transfer.from_member_id,
+            to_member_id=transfer.to_member_id,
+            amount=transfer.amount,
+            due_date=due_date,
+        )
+        created.append(add_settlement(session, new))
+    return created
