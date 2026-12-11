@@ -63,9 +63,9 @@ flowchart TB
     members & expenses & bills & pot & budgets & settlements --> db
 
     expenses -- "who paid, who lived there that day" --> members
-    settlements -. "shares(session)" .-> expenses
+    settlements -- "who paid, shares(session)" --> expenses
     settlements -. "shares(session)" .-> bills
-    settlements -. "balance" .-> pot
+    settlements -- "deposits, shares(session)" --> pot
     budgets -. "spent per category" .-> expenses
 ```
 
@@ -297,7 +297,7 @@ The page at http://127.0.0.1:8000/pot shows the balance and the prediction, list
 
 **Errors:** 400 if a rule is broken; 404 if there is no movement with that id; 422 if a field is missing or has the wrong type (for example an empty description or a date that isn't `YYYY-MM-DD`).
 
-**Depends on:** Members (`member_id` is a foreign key to `members.id`). Settlements can read the balance of the pot with the function `balance(session)` in `pot/storage.py`.
+**Depends on:** Members (`member_id` is a foreign key to `members.id`). Settlements uses `deposits(session)` and `shares(session)` in `pot/storage.py`: every deposit counts as money its member paid, split between the members living there that day.
 
 **Next steps (M4):** a prediction that also looks at the money that is put in every month; an alert when the pot is about to run out.
 
@@ -336,6 +336,8 @@ Payments between members to settle up, and which ones are overdue.
 - `status`: `pending` (nothing yet), `sent` or `received`.
 - `days_left` and `days_overdue`: counted from the due date until the money is received. After that, both are `null`.
 - `GET /api/settlements/overdue`: the settlements not received by their due date, the most late first.
+- The **balances**: what each member is owed (+) or owes (-). Balance = what they paid − their share, in Expenses and in the Pot, plus the settlements already **received**. They always add up to 0.
+- The **minimum transfers** that leave everybody even, with a greedy method: the member who owes the most pays the member who is owed the most, as much as possible. At least one of the two ends up even each time, so with n members there are at most n − 1 transfers. If two members owe (or are owed) the same, the lowest id goes first.
 
 **Endpoints:**
 
@@ -344,6 +346,8 @@ Payments between members to settle up, and which ones are overdue.
 | `POST /api/settlements` | Create a pending settlement |
 | `GET /api/settlements` | List the settlements, the ones due first at the top |
 | `GET /api/settlements/overdue` | The overdue settlements, the most late first |
+| `GET /api/settlements/balances` | The balance of every member |
+| `POST /api/settlements/transfers` | Create the minimum transfers as pending settlements, body `{"due_date": "YYYY-MM-DD"}` (201, an empty list if everybody is even) |
 | `GET /api/settlements/{id}` | One settlement (404 if it doesn't exist) |
 | `POST /api/settlements/{id}/sent` | The payer marks it as sent, body `{"date": "YYYY-MM-DD"}` |
 | `POST /api/settlements/{id}/received` | The receiver marks it as received, body `{"date": "YYYY-MM-DD"}` |
@@ -354,12 +358,15 @@ Payments between members to settle up, and which ones are overdue.
 - A settlement can be marked as received without being marked as sent first (for example, cash). Then `sent_on` stays empty: the receiver agrees with the day it arrived.
 - The due date is the last day to receive the money. It is overdue from the next day.
 - Only a pending settlement can be deleted. Once money was sent or received, the record stays, so that the history is right.
+- The balances only count the settlements that were **received**. To create new transfers, the settlements not received yet also count, because they are already planned: asking for the transfers twice doesn't create them twice.
+- The Pot counts like a shared expense (agreed with the Pot owner): every deposit is money its member paid, split equally between the members who lived in the flat that day. Money taken out of the pot doesn't count: it is spent on flat things, with money that already belongs to everybody.
+- The user chooses the due date of the transfers. It can't be in the past.
 
-**Errors (400):** the amount is 0 or less or has more than two decimals; a member doesn't exist; a member pays themselves; a date is in the future; it is received before it was sent; it is marked as sent or received twice; a settlement that isn't pending is deleted.
+**Errors (400):** the amount is 0 or less or has more than two decimals; a member doesn't exist; a member pays themselves; a date is in the future; it is received before it was sent; it is marked as sent or received twice; a settlement that isn't pending is deleted; the due date of the transfers is in the past.
 
-**Depends on:** Members (both members are foreign keys to `members.id`).
+**Depends on:** Members (both members are foreign keys to `members.id`); Expenses (`load_expenses` and `shares`) and Pot (`deposits` and `shares`) for the balances.
 
-**Next steps (M3):** calculate the minimum transfers from the balances of Expenses (and Bills), so that the app creates the settlements; a penalty for late payments; partial payments; the settlements page.
+**Next steps:** add Bills to the balances when it has its `shares(session)`; the settlements page; a penalty for late payments; partial payments.
 
 ## How to start the API
 
