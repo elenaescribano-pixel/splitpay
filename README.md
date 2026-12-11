@@ -384,6 +384,11 @@ Then open http://127.0.0.1:8000/docs to try the endpoints.
 
 Stop it with `Ctrl+C`, or with `docker compose down` from another terminal. The data stays in the `pgdata` volume, so it is still there the next time you start. `docker compose down -v` deletes the volume and all the data.
 
+**If the tables changed** (a module added a column or a new table), an old `pgdata` volume still has the old tables, because `create_tables()` only creates the tables that don't exist yet; it doesn't change them. Until we add migrations, start again with an empty database:
+
+    docker compose down -v
+    docker compose up --build
+
 **Configuration:** the settings come from environment variables, read in `src/splitpay/settings.py`. Each one has a default, so `uv run fastapi dev` keeps working without Docker, with SQLite.
 
 | Variable | What it is | Default (without Docker) | In Docker |
