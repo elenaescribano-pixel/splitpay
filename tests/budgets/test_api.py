@@ -1,6 +1,10 @@
 """Tests for the endpoints under /api/budgets."""
 
+from typing import get_args
+
 import pytest
+
+from splitpay.categories import Category
 
 FOOD = {"category": "food", "month": "2026-12", "amount": "150.00", "created_by_id": 1}
 
@@ -71,6 +75,27 @@ def test_a_wrong_month_is_an_error(client_with_member, month):
     response = client_with_member.post("/api/budgets", json={**FOOD, "month": month})
 
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize("category", ["Food", "groceries", "rent", ""])
+def test_a_category_that_is_not_in_the_shared_list_is_an_error(
+    client_with_member, category
+):
+    response = client_with_member.post(
+        "/api/budgets", json={**FOOD, "category": category}
+    )
+
+    # 422: the categories are a fixed list, shared with Expenses (categories.py).
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("category", get_args(Category))
+def test_every_shared_category_can_have_a_budget(client_with_member, category):
+    response = client_with_member.post(
+        "/api/budgets", json={**FOOD, "category": category}
+    )
+
+    assert response.status_code == 201
 
 
 def test_a_missing_category_is_an_error(client_with_member):

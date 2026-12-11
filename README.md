@@ -118,6 +118,9 @@ Every module's endpoints start with `/api/<module>`. For example:
 - In the database, it is saved as a `DATE` column.
 - In the API, it is written `YYYY-MM-DD`, for example `"2026-11-30"`.
 
+### Categories
+Expenses and Budgets use the same fixed list of categories, in `src/splitpay/categories.py`: `food`, `cleaning`, `household`, `transport`, `leisure` and `other`. A budget limits what is spent in one category, so a budget and its expenses must use exactly the same name (`food`, not `Food` or `groceries`). Any other name is refused with error `422`. Bills has its own categories (`electricity`, `water`, `internet`, `rent`), because a bill is not an expense.
+
 ### Errors
 If the data is wrong (for example a negative amount), `storage.py` raises a `ValueError` and the router answers with error `400` and a message.
 
@@ -232,7 +235,7 @@ The page `frontend/expenses.html` (http://localhost:5500/expenses.html, see [The
 
 **Depends on:** Members (`paid_by_id` is a foreign key to `members.id`, and the split uses the `move_in` and `move_out` of each member). Settlements depends on Expenses through `shares(session)`.
 
-**Next steps (M3):** a fixed list of categories shared with Budgets; the expenses page joins the frontend shell. Later (M4): splits by percentage, by item and by income (they will still give their totals through `shares(session)`, so Settlements doesn't need to change).
+**Next steps (M4):** splits by percentage, by item and by income (they will still give their totals through `shares(session)`, so Settlements doesn't need to change).
 
 ### Bills
 
