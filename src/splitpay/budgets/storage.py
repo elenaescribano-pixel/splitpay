@@ -3,11 +3,16 @@
 The API calls these functions: all the SQL of the budgets module lives here.
 """
 
+import datetime
+from decimal import Decimal
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from splitpay.budgets.models import Budget
-from splitpay.budgets.schemas import NewBudget
+from splitpay.budgets.progress import budget_progress
+from splitpay.budgets.schemas import BudgetProgressOut, NewBudget
+from splitpay.expenses import storage as expenses_storage
 from splitpay.members.models import Member
 
 
@@ -53,6 +58,49 @@ def load_budgets(session: Session) -> list[Budget]:
     """All the budgets, the most recent month first, then by category."""
     query = select(Budget).order_by(Budget.month.desc(), Budget.category)
     return list(session.scalars(query))
+
+
+def spent_by_category(session: Session, month: str) -> dict[str, Decimal]:
+    """What was spent in each category in a month, from the expenses.
+
+    It uses load_expenses() of Expenses (the modules talk through their storage),
+    and keeps the expenses whose date is in that month ("2026-12").
+    """
+    totals: dict[str, Decimal] = {}
+    for expense in expenses_storage.load_expenses(session):
+        if expense.date.strftime("%Y-%m") == month:
+            totals[expense.category] = (
+                totals.get(expense.category, Decimal("0.00")) + expense.amount
+            )
+    return totals
+
+
+def progress_of_month(
+    session: Session, month: str, today: datetime.date
+) -> list[BudgetProgressOut]:
+    """How every budget of a month is going today, by category."""
+    spent = spent_by_category(session, month)
+    query = select(Budget).where(Budget.month == month).order_by(Budget.category)
+    result = []
+    for budget in session.scalars(query):
+        progress = budget_progress(
+            budget.amount, spent.get(budget.category, Decimal("0.00")), month, today
+        )
+        result.append(
+            BudgetProgressOut(
+                id=budget.id,
+                category=budget.category,
+                month=budget.month,
+                amount=budget.amount,
+                created_by_id=budget.created_by_id,
+                spent=progress.spent,
+                percent_spent=progress.percent_spent,
+                expected_by_now=progress.expected_by_now,
+                forecast=progress.forecast,
+                pace=progress.pace,
+            )
+        )
+    return result
 
 
 def get_budget(session: Session, budget_id: int) -> Budget | None:

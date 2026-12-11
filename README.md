@@ -66,7 +66,7 @@ flowchart TB
     settlements -- "who paid, shares(session)" --> expenses
     settlements -. "shares(session)" .-> bills
     settlements -- "deposits, shares(session)" --> pot
-    budgets -. "spent per category" .-> expenses
+    budgets -- "spent per category" --> expenses
 ```
 
 - Each box inside the app is a module folder with the same four files: `models.py`, `schemas.py`, `storage.py` and `router.py`. `main.py` adds each router with `app.include_router`.
@@ -324,12 +324,15 @@ How much the flat wants to spend in each category every month (for example 150.0
 
 For example: 310.00 for `food` in December (31 days) is 10.00 a day. On 10 December, with 80.00 spent, that's 25.8 % spent, 100.00 expected by now, pace `on_track`, and a forecast of 248.00 (8.00 a day).
 
+What was spent comes from Expenses: `spent_by_category(session, month)` in `budgets/storage.py` adds up, with `load_expenses()` of Expenses, the expenses of each category whose date is in that month. `GET /api/budgets/progress` gives the result for every budget of a month.
+
 **Endpoints:**
 
 | Method and route | What it does |
 |---|---|
 | `POST /api/budgets` | Add a budget |
 | `GET /api/budgets` | List the budgets, the most recent month first, then by category |
+| `GET /api/budgets/progress?month=2026-12` | How every budget of that month is going today: its data plus `spent`, `percent_spent`, `expected_by_now`, `forecast` and `pace` (without `month`, the current month) |
 | `GET /api/budgets/{id}` | One budget (404 if it doesn't exist) |
 | `PUT /api/budgets/{id}` | Change a budget: send the whole budget again, like in `POST` (404 if it doesn't exist) |
 | `DELETE /api/budgets/{id}` | Delete a budget (204, or 404 if it doesn't exist) |
