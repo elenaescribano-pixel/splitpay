@@ -425,7 +425,7 @@ Stop it with `Ctrl+C`, or with `docker compose down` from another terminal. The 
 | Variable | What it is | Default (without Docker) | In Docker |
 |---|---|---|---|
 | `DATABASE_URL` | Where the database is | `sqlite:///splitpay.db` | PostgreSQL in the `db` container (set in `compose.yaml`) |
-| `CORS_ORIGINS` | The web pages (origins) allowed to call the API from a browser, separated by commas | `http://localhost:5500,http://127.0.0.1:5500` | | `http://localhost:8080,http://127.0.0.1:8080`, the frontend served by nginx (set in `compose.yaml`) |
+| `CORS_ORIGINS` | The web pages (origins) allowed to call the API from a browser, separated by commas | `http://localhost:5500,http://127.0.0.1:5500` | `http://localhost:8080,http://127.0.0.1:8080`, the frontend served by nginx (set in `compose.yaml`) |
 | `POSTGRES_PASSWORD` | The password of the database | — | From your `.env`. Never commit `.env`, only `.env.example` |
 
 **Files:** `Dockerfile` (the image of the API), `.dockerignore` (what stays out of the image), `compose.yaml` (the services: `api`, `db` and `web`), `.env.example` (the variables you have to set) and `frontend/` (the pages that the `web` service serves).
