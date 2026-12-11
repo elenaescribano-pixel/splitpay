@@ -362,6 +362,8 @@ Payments between members to settle up, and which ones are overdue.
 | `POST /api/settlements/{id}/received` | The receiver marks it as received, body `{"date": "YYYY-MM-DD"}` |
 | `DELETE /api/settlements/{id}` | Delete a pending settlement |
 
+The page at http://127.0.0.1:8000/settlements shows the balances, creates the minimum transfers with the due date you choose, and lists the transfers with their status (overdue ones in red). From the list you can mark a transfer as sent or received, and delete a pending one (delete asks you to click twice).
+
 **Business rules:**
 - What counts is the day the money **arrives**, not the day it is sent: the receiver needs to be able to use the money. So a settlement that was sent but not received can be overdue.
 - A settlement can be marked as received without being marked as sent first (for example, cash). Then `sent_on` stays empty: the receiver agrees with the day it arrived.
@@ -375,7 +377,7 @@ Payments between members to settle up, and which ones are overdue.
 
 **Depends on:** Members (both members are foreign keys to `members.id`); Expenses (`load_expenses` and `shares`) and Pot (`deposits` and `shares`) for the balances.
 
-**Next steps:** add Bills to the balances when it has its `shares(session)`; the settlements page; a penalty for late payments; partial payments.
+**Next steps (M3):** add Bills to the balances when it has its `shares(session)`; the settlements page joins the frontend shell. Later (M4): a penalty for late payments; partial payments.
 
 ## How to start the API
 
