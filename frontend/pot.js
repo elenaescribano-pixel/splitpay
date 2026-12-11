@@ -44,7 +44,11 @@ async function errorText(response) {
   try {
     const body = await response.json();
     if (typeof body.detail === "string") return body.detail;
-    if (Array.isArray(body.detail)) return body.detail.map(d => d.msg).join(", ");
+    // d.loc is where the error is, for example ["body", "amount"]: the last part is
+    // the name of the field, so the message says which field is wrong.
+    if (Array.isArray(body.detail)) {
+      return body.detail.map(d => `${d.loc.at(-1)}: ${d.msg}`).join(", ");
+    }
   } catch {}
   return `Something went wrong (error ${response.status}). Try again.`;
 }
