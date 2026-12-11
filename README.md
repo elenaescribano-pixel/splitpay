@@ -296,7 +296,7 @@ The money the flat keeps together for common things (cleaning products, toilet p
 
 `status` is `shrinking`, `not_shrinking` (`run_out_date` and `daily_outflow` are `null`: the pot doesn't run out) or `not_enough_data` (less than 7 days of history, so also `null`).
 
-The page at http://127.0.0.1:8000/pot shows the balance and the prediction, lists the movements, and lets you add, change and delete them (delete asks you to click twice).
+The page `frontend/pot.html` (http://localhost:8080/pot.html with Docker, see [The web frontend](#the-web-frontend)) shows the balance and the prediction, lists the movements, and lets you add, change and delete them (delete asks you to click twice).
 
 **Business rules:**
 - The amount can't be 0.
@@ -410,6 +410,8 @@ The pages of the app are in `frontend/`, as plain HTML, CSS and JavaScript files
         style.css    -> the common style of every page
         nav.js       -> the navigation bar, the same on every page
         members.html -> the Members page: the example to follow for the page of your module
+        pot.html     -> the Pot page
+        pot.js       -> the code of the Pot page
 
 To run it, start the API (above) and, in another terminal:
 

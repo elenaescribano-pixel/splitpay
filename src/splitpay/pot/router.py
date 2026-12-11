@@ -1,11 +1,9 @@
-"""The API of the pot module: its endpoints under /api/pot, and its page."""
+"""The API of the pot module: its endpoints under /api/pot."""
 
 import datetime
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
 from splitpay.db import get_session
@@ -15,10 +13,6 @@ from splitpay.pot.schemas import NewPotMovement, PotBalanceOut, PotMovementOut
 router = APIRouter(tags=["pot"])
 
 SessionDep = Annotated[Session, Depends(get_session)]
-
-# The web page of the module: page.html, in the same folder as this file.
-# Path(__file__).parent is the folder of router.py (src/splitpay/pot).
-PAGE = Path(__file__).parent / "page.html"
 
 
 def get_today() -> datetime.date:
@@ -87,12 +81,3 @@ def delete_movement(movement_id: int, session: SessionDep) -> None:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, f"there is no pot movement {movement_id}"
         )
-
-
-# GET /pot -> the web page of the module (not part of the API).
-# response_class=HTMLResponse tells the browser it is a page, not JSON, and
-# include_in_schema=False keeps it out of the /docs page.
-@router.get("/pot", response_class=HTMLResponse, include_in_schema=False)
-def pot_page() -> str:
-    # read_text opens page.html and gives all its text.
-    return PAGE.read_text(encoding="utf-8")
