@@ -53,3 +53,34 @@ def load_budgets(session: Session) -> list[Budget]:
     """All the budgets, the most recent month first, then by category."""
     query = select(Budget).order_by(Budget.month.desc(), Budget.category)
     return list(session.scalars(query))
+
+
+def get_budget(session: Session, budget_id: int) -> Budget | None:
+    """The budget with this id, or None if there is none."""
+    return session.get(Budget, budget_id)
+
+
+def update_budget(session: Session, budget_id: int, new: NewBudget) -> Budget | None:
+    """Changes a budget: its old data is replaced by the new data.
+
+    Returns the changed budget, or None if there is no budget with this id.
+    Raises ValueError if the new data breaks a rule. Then nothing is changed.
+    """
+    budget = session.get(Budget, budget_id)
+    if budget is None:
+        return None  # the API answers 404
+
+    check_rules(session, new)
+    # Another budget can't have the same category and month. This one can:
+    # changing only the amount keeps its category and month.
+    other = find_budget(session, new.category, new.month)
+    if other is not None and other.id != budget.id:
+        raise ValueError(f"there is already a budget for {new.category} in {new.month}")
+
+    budget.category = new.category
+    budget.month = new.month
+    budget.amount = new.amount
+    budget.created_by_id = new.created_by_id
+    session.commit()
+    session.refresh(budget)
+    return budget
