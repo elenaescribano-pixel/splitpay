@@ -66,13 +66,13 @@ flowchart TB
     settlements -- "who paid, shares(session)" --> expenses
     settlements -. "shares(session)" .-> bills
     settlements -- "deposits, shares(session)" --> pot
-    budgets -. "spent per category" .-> expenses
+    budgets -- "spent per category" --> expenses
 ```
 
 - Each box inside the app is a module folder with the same four files: `models.py`, `schemas.py`, `storage.py` and `router.py`. `main.py` adds each router with `app.include_router`.
 - Every table inherits from the same `Base` in `db.py`, so they are all in the same database (with SQLite, that's the file `splitpay.db`).
 - All the other modules save who did something as a foreign key to `members.id`. Expenses also reads `move_in` and `move_out` to split each expense between the members who lived in the flat that day.
-- A solid arrow is a link that works now. A dashed arrow is a link planned for M3 and M4: `shares(session)` is already in Expenses, and Settlements will use it to work out who owes whom.
+- A solid arrow is a link that works now. A dashed arrow is a link planned for M3: Settlements will also read `shares(session)` from Bills, and Budgets will read Expenses to add up what was spent.
 
 ## Conventions
 
@@ -117,6 +117,9 @@ Every module's endpoints start with `/api/<module>`. For example:
 - In Python, a date is a `datetime.date`.
 - In the database, it is saved as a `DATE` column.
 - In the API, it is written `YYYY-MM-DD`, for example `"2026-11-30"`.
+
+### Categories
+Expenses and Budgets use the same fixed list of categories, in `src/splitpay/categories.py`: `food`, `cleaning`, `household`, `transport`, `leisure` and `other`. A budget limits what is spent in one category, so a budget and its expenses must use exactly the same name (`food`, not `Food` or `groceries`). Any other name is refused with error `422`. Bills has its own categories (`electricity`, `water`, `internet`, `rent`), because a bill is not an expense.
 
 ### Errors
 If the data is wrong (for example a negative amount), `storage.py` raises a `ValueError` and the router answers with error `400` and a message.
@@ -232,7 +235,7 @@ The page `frontend/expenses.html` (http://localhost:5500/expenses.html, see [The
 
 **Depends on:** Members (`paid_by_id` is a foreign key to `members.id`, and the split uses the `move_in` and `move_out` of each member). Settlements depends on Expenses through `shares(session)`.
 
-**Next steps (M3):** a fixed list of categories shared with Budgets; the expenses page joins the frontend shell. Later (M4): splits by percentage, by item and by income (they will still give their totals through `shares(session)`, so Settlements doesn't need to change).
+**Next steps (M4):** splits by percentage, by item and by income (they will still give their totals through `shares(session)`, so Settlements doesn't need to change).
 
 ### Bills
 
@@ -324,15 +327,20 @@ How much the flat wants to spend in each category every month (for example 150.0
 
 For example: 310.00 for `food` in December (31 days) is 10.00 a day. On 10 December, with 80.00 spent, that's 25.8 % spent, 100.00 expected by now, pace `on_track`, and a forecast of 248.00 (8.00 a day).
 
+What was spent comes from Expenses: `spent_by_category(session, month)` in `budgets/storage.py` adds up, with `load_expenses()` of Expenses, the expenses of each category whose date is in that month. `GET /api/budgets/progress` gives the result for every budget of a month.
+
 **Endpoints:**
 
 | Method and route | What it does |
 |---|---|
 | `POST /api/budgets` | Add a budget |
 | `GET /api/budgets` | List the budgets, the most recent month first, then by category |
+| `GET /api/budgets/progress?month=2026-12` | How every budget of that month is going today: its data plus `spent`, `percent_spent`, `expected_by_now`, `forecast` and `pace` (without `month`, the current month) |
 | `GET /api/budgets/{id}` | One budget (404 if it doesn't exist) |
 | `PUT /api/budgets/{id}` | Change a budget: send the whole budget again, like in `POST` (404 if it doesn't exist) |
 | `DELETE /api/budgets/{id}` | Delete a budget (204, or 404 if it doesn't exist) |
+
+The page `frontend/budgets.html` (http://localhost:8080/budgets.html with Docker, see [The web frontend](#the-web-frontend)) lets you add, change and delete budgets (delete asks you to click twice), and shows how every budget of a month is going: what was spent, a progress bar (green on track, orange too fast, red over the budget), the pace and the forecast.
 
 **Business rules:**
 - The amount is more than 0.
@@ -346,7 +354,7 @@ For example: 310.00 for `food` in December (31 days) is 10.00 a day. On 10 Decem
 
 **Depends on:** Members (`created_by_id` is a foreign key to `members.id`). In M3 it also reads Expenses, to add up what was spent.
 
-**Next steps (M3):** the calculated result for each budget: how much was spent (the expenses of that category and month), the % spent, the pace (spending faster or slower than the days of the month that have passed) and the forecast of the total at the end of the month; the budgets page. Later (M4): alerts when a category goes over its pace.
+**Next steps (M4):** alerts when a category goes over its pace.
 
 ### Settlements
 
@@ -376,7 +384,7 @@ Payments between members to settle up, and which ones are overdue.
 | `PUT /api/settlements/{id}` | Change a pending settlement: send the whole settlement again, like in `POST` (404 if it doesn't exist) |
 | `DELETE /api/settlements/{id}` | Delete a pending settlement |
 
-The page at http://127.0.0.1:8000/settlements shows the balances, creates the minimum transfers with the due date you choose, and lists the transfers with their status (overdue ones in red). From the list you can mark a transfer as sent or received, and delete a pending one (delete asks you to click twice).
+The page `frontend/settlements.html` (http://localhost:8080/settlements.html with Docker, see [The web frontend](#the-web-frontend)) shows the balances, creates the minimum transfers with the due date you choose, and lists the transfers with their status (overdue ones in red). From the list you can mark a transfer as sent or received, and delete a pending one (delete asks you to click twice).
 
 **Business rules:**
 - What counts is the day the money **arrives**, not the day it is sent: the receiver needs to be able to use the money. So a settlement that was sent but not received can be overdue.
@@ -391,7 +399,7 @@ The page at http://127.0.0.1:8000/settlements shows the balances, creates the mi
 
 **Depends on:** Members (both members are foreign keys to `members.id`); Expenses (`load_expenses` and `shares`) and Pot (`deposits` and `shares`) for the balances.
 
-**Next steps (M3):** add Bills to the balances when it has its `shares(session)`; the settlements page joins the frontend shell. Later (M4): a penalty for late payments; partial payments.
+**Next steps (M3):** add Bills to the balances when it has its `shares(session)`. Later (M4): a penalty for late payments; partial payments.
 
 ## How to start the API
 

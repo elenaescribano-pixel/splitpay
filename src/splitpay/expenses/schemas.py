@@ -5,13 +5,15 @@ from decimal import Decimal
 
 from pydantic import BaseModel, Field
 
+from splitpay.categories import Category
+
 
 class NewExpense(BaseModel):
     """The data someone sends to create an expense."""
 
     date: datetime.date
     description: str = Field(min_length=1, max_length=200)
-    category: str = Field(min_length=1, max_length=50)
+    category: Category
     amount: Decimal
     paid_by_id: int
 
