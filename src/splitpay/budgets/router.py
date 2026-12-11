@@ -4,13 +4,14 @@ Like api.py in the lab, but the endpoints belong to a router instead of the app:
 main.py adds this router to the app with app.include_router(router).
 """
 
+import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from splitpay.budgets import storage
-from splitpay.budgets.schemas import BudgetOut, NewBudget
+from splitpay.budgets.schemas import BudgetOut, BudgetProgressOut, NewBudget
 from splitpay.db import get_session
 
 router = APIRouter(tags=["budgets"])
@@ -18,9 +19,29 @@ router = APIRouter(tags=["budgets"])
 SessionDep = Annotated[Session, Depends(get_session)]
 
 
+def get_today() -> datetime.date:
+    """Today's date. The tests replace it, to pretend that today is another day."""
+    return datetime.date.today()
+
+
+TodayDep = Annotated[datetime.date, Depends(get_today)]
+
+
 @router.get("/api/budgets")
 def list_budgets(session: SessionDep) -> list[BudgetOut]:
     return storage.load_budgets(session)
+
+
+# GET /api/budgets/progress?month=2026-12 -> how every budget of that month is
+# going today. Without month, the current month. It must come before
+# /api/budgets/{budget_id}: otherwise "progress" would be read as an id.
+@router.get("/api/budgets/progress")
+def budgets_progress(
+    session: SessionDep,
+    today: TodayDep,
+    month: Annotated[str | None, Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")] = None,
+) -> list[BudgetProgressOut]:
+    return storage.progress_of_month(session, month or today.strftime("%Y-%m"), today)
 
 
 @router.post("/api/budgets", status_code=status.HTTP_201_CREATED)
