@@ -360,6 +360,7 @@ Payments between members to settle up, and which ones are overdue.
 | `GET /api/settlements/{id}` | One settlement (404 if it doesn't exist) |
 | `POST /api/settlements/{id}/sent` | The payer marks it as sent, body `{"date": "YYYY-MM-DD"}` |
 | `POST /api/settlements/{id}/received` | The receiver marks it as received, body `{"date": "YYYY-MM-DD"}` |
+| `PUT /api/settlements/{id}` | Change a pending settlement: send the whole settlement again, like in `POST` (404 if it doesn't exist) |
 | `DELETE /api/settlements/{id}` | Delete a pending settlement |
 
 The page at http://127.0.0.1:8000/settlements shows the balances, creates the minimum transfers with the due date you choose, and lists the transfers with their status (overdue ones in red). From the list you can mark a transfer as sent or received, and delete a pending one (delete asks you to click twice).
@@ -368,12 +369,12 @@ The page at http://127.0.0.1:8000/settlements shows the balances, creates the mi
 - What counts is the day the money **arrives**, not the day it is sent: the receiver needs to be able to use the money. So a settlement that was sent but not received can be overdue.
 - A settlement can be marked as received without being marked as sent first (for example, cash). Then `sent_on` stays empty: the receiver agrees with the day it arrived.
 - The due date is the last day to receive the money. It is overdue from the next day.
-- Only a pending settlement can be deleted. Once money was sent or received, the record stays, so that the history is right.
+- Only a pending settlement can be changed or deleted. Once money was sent or received, the record stays as it is, so that the history is right. Changing it follows the same rules as creating it; if the new data breaks a rule, nothing is changed.
 - The balances only count the settlements that were **received**. To create new transfers, the settlements not received yet also count, because they are already planned: asking for the transfers twice doesn't create them twice.
 - The Pot counts like a shared expense (agreed with the Pot owner): every deposit is money its member paid, split equally between the members who lived in the flat that day. Money taken out of the pot doesn't count: it is spent on flat things, with money that already belongs to everybody.
 - The user chooses the due date of the transfers. It can't be in the past.
 
-**Errors (400):** the amount is 0 or less or has more than two decimals; a member doesn't exist; a member pays themselves; a date is in the future; it is received before it was sent; it is marked as sent or received twice; a settlement that isn't pending is deleted; the due date of the transfers is in the past.
+**Errors (400):** the amount is 0 or less or has more than two decimals; a member doesn't exist; a member pays themselves; a date is in the future; it is received before it was sent; it is marked as sent or received twice; a settlement that isn't pending is changed or deleted; the due date of the transfers is in the past.
 
 **Depends on:** Members (both members are foreign keys to `members.id`); Expenses (`load_expenses` and `shares`) and Pot (`deposits` and `shares`) for the balances.
 

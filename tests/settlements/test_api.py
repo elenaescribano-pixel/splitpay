@@ -158,6 +158,55 @@ def test_wrong_marks_are_an_error(client, ana_and_ben, steps, message):
     assert message in response.json()["detail"]
 
 
+# Change ------------------------------------------------------------------------
+
+
+def test_change_a_pending_settlement(client, ana_and_ben):
+    ana, ben = ana_and_ben
+    url = f"/api/settlements/{create(client, settlement(ben, ana))['id']}"
+    changed = settlement(ben, ana, amount="25.00", due_date="2026-12-20")
+
+    response = client.put(url, json=changed)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["amount"] == "25.00"
+    assert body["due_date"] == "2026-12-20"
+    assert body["status"] == "pending"
+    assert body["days_left"] == 17  # from 3 to 20 December
+    assert client.get(url).json() == body  # it was saved
+
+
+def test_change_with_a_wrong_amount_changes_nothing(client, ana_and_ben):
+    ana, ben = ana_and_ben
+    created = create(client, settlement(ben, ana))
+    url = f"/api/settlements/{created['id']}"
+
+    response = client.put(url, json=settlement(ben, ana, amount="0"))
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "the amount must be more than 0"
+    assert client.get(url).json() == created
+
+
+def test_cannot_change_a_settlement_that_was_sent(client, ana_and_ben):
+    ana, ben = ana_and_ben
+    url = f"/api/settlements/{create(client, settlement(ben, ana))['id']}"
+    client.post(f"{url}/sent", json={"date": "2026-12-01"})
+
+    response = client.put(url, json=settlement(ben, ana, amount="25.00"))
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "only a pending settlement can be changed"
+    assert client.get(url).json()["amount"] == "10.00"  # it didn't change
+
+
+def test_change_a_settlement_that_does_not_exist(client, ana_and_ben):
+    ana, ben = ana_and_ben
+    response = client.put("/api/settlements/99", json=settlement(ben, ana))
+    assert response.status_code == 404
+
+
 # Delete ------------------------------------------------------------------------
 
 
