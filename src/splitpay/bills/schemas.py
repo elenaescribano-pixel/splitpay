@@ -24,3 +24,10 @@ class BillOut(NewBill):
     """A stored bill, including its database ID."""
 
     id: int
+
+
+class ShareOut(BaseModel):
+    """How much of one bill each member has to pay."""
+
+    member_id: int
+    amount: Decimal

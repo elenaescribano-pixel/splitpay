@@ -247,9 +247,18 @@ The page `frontend/expenses.html` (http://localhost:5500/expenses.html, see [The
 - `POST /api/bills` — creates a bill and saves it to the database (HTTP 201).
 - `GET /api/bills` — lists saved bills, most recent billing period first (HTTP 200).
 
-The page at http://127.0.0.1:8000/bills lists household bills and lets users add new bills. It includes a category selector, description, amount, billing period, and a "Paid by" dropdown populated from `/api/members`. The page uses the same responsive styling as the Members, Expenses, and Pot pages.
+- `GET /api/bills/{bill_id}` - retrieves one bill (HTTP 200).
+- `PUT /api/bills/{bill_id}` - updates an existing bill (HTTP 200).
+- `DELETE /api/bills/{bill_id}` - deletes a bill (HTTP 204).
+- `GET /api/bills/{bill_id}/shares` - returns each member's prorated share (HTTP 200).
 
-To try it, run `uv run fastapi dev src/splitpay/main.py`, open `/members` to add a member if needed, then visit `/bills`.
+**Frontend:** The Bills page is available at `http://localhost:8080/bills.html` when running the application with Docker Compose (`docker compose up -d --build`).
+
+The page uses the shared `style.css`, `config.js`, and `nav.js` files. Users can create, view, edit, and delete bills, as well as see how each bill is split between members.
+
+**Calculated shares:** Each bill is divided proportionally according to the number of days each member lived in the flat during the billing period. The calculation uses integer cents and distributes rounding remainders deterministically, so every bill is allocated exactly to the cent.
+
+**Settlements integration:** Bills are included in settlement balances. The member who paid a bill is credited with its full amount, and each member's prorated share is subtracted from their balance.
 
 **Business rules:**
 - Categories: electricity, water, internet and rent.

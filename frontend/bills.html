@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SplitPay · Bills</title>
+  <link rel="icon" href="data:,">
+
+  <!-- Shared SplitPay frontend styling and navigation. -->
+  <link rel="stylesheet" href="style.css">
+  <script src="config.js" defer></script>
+  <script src="nav.js" defer></script>
+  <script src="bills.js" defer></script>
+
+  <style>
+    /* Layout specific to the Bills form. */
+    form.bill-form {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      align-items: end;
+    }
+
+    form.bill-form .buttons {
+      grid-column: 1 / -1;
+      display: flex;
+      gap: 8px;
+    }
+
+    form.bill-form label {
+      min-width: 0;
+    }
+
+    td.actions {
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    td.actions button {
+      margin-left: 6px;
+    }
+
+    tr.split td {
+      background: var(--bg);
+      color: var(--muted);
+      font-size: .9rem;
+    }
+
+    tr.split ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    @media (max-width: 640px) {
+      form.bill-form {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .bills-table {
+        display: block;
+        overflow-x: auto;
+      }
+    }
+  </style>
+</head>
+
+<body>
+<main>
+
+  <h1>Bills</h1>
+
+  <p class="lead">
+    Manage rent and household utilities, track who paid,
+    and split bills fairly based on the days each member lived in the flat.
+  </p>
+
+  <!-- Add and edit bills using the same form. -->
+  <section>
+    <h2 id="form-title">Add a bill</h2>
+
+    <form class="bill-form" id="bill-form">
+
+      <label>
+        Category
+        <select name="category" required>
+          <option value="electricity">Electricity</option>
+          <option value="water">Water</option>
+          <option value="internet">Internet</option>
+          <option value="rent">Rent</option>
+        </select>
+      </label>
+
+      <label>
+        Description
+        <input
+          name="description"
+          required
+          maxlength="200"
+          placeholder="January electricity"
+        >
+      </label>
+
+      <label>
+        Amount (€)
+        <input
+          name="amount"
+          type="number"
+          required
+          min="0.01"
+          step="0.01"
+          placeholder="100.00"
+        >
+      </label>
+
+      <label>
+        Period start
+        <input
+          name="period_start"
+          type="date"
+          required
+        >
+      </label>
+
+      <label>
+        Period end
+        <input
+          name="period_end"
+          type="date"
+          required
+        >
+      </label>
+
+      <label>
+        Paid by
+        <select
+          name="paid_by_id"
+          id="paid-by"
+          required
+        ></select>
+      </label>
+
+      <div class="buttons">
+        <button
+          class="primary"
+          type="submit"
+          id="submit-btn"
+        >
+          Add bill
+        </button>
+
+        <button
+          type="button"
+          id="cancel-btn"
+          hidden
+        >
+          Cancel
+        </button>
+      </div>
+
+    </form>
+
+    <p
+      class="error"
+      id="form-error"
+      role="alert"
+    ></p>
+
+  </section>
+
+  <!-- Display the existing household bills. -->
+  <section>
+    <h2>All household bills</h2>
+
+    <div class="bills-table">
+      <table>
+        <thead>
+          <tr>
+            <th>Period start</th>
+            <th>Period end</th>
+            <th>Description</th>
+            <th>Category</th>
+            <th>Paid by</th>
+            <th class="num">Amount</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+
+        <tbody id="bills"></tbody>
+      </table>
+    </div>
+
+    <p
+      class="error"
+      id="list-error"
+      role="alert"
+    ></p>
+  </section>
+
+</main>
+</body>
+</html>
