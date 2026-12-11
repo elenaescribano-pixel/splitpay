@@ -84,3 +84,16 @@ def update_budget(session: Session, budget_id: int, new: NewBudget) -> Budget | 
     session.commit()
     session.refresh(budget)
     return budget
+
+
+def delete_budget(session: Session, budget_id: int) -> bool:
+    """Deletes a budget. Returns False if there is no budget with this id.
+
+    Nothing else depends on a budget, so any budget can be deleted.
+    """
+    budget = session.get(Budget, budget_id)
+    if budget is None:
+        return False  # the API answers 404
+    session.delete(budget)
+    session.commit()
+    return True
