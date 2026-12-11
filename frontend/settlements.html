@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- The page fits the width of a phone or of a computer. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SplitPay · Settlements</title>
+  <link rel="icon" href="data:,">
+  <!-- The same <head> as index.html: the common style, the address of the API
+       (config.js), the navigation bar (nav.js) and the code of this page.
+       defer: the scripts run in this order, once the whole page is read. -->
+  <link rel="stylesheet" href="style.css">
+  <script src="config.js" defer></script>
+  <script src="nav.js" defer></script>
+  <script src="settlements.js" defer></script>
+  <style>
+    /* Only what is special to this page: the common style is in style.css. */
+    /* Green, for the members that the others owe money to. */
+    :root { --ok: #1e7b3a; }
+    @media (prefers-color-scheme: dark) { :root { --ok: #6fd08c; } }
+    /* The settle-up form: the date and the button on one line. */
+    form.settle-form { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+    label.inline { display: inline-grid; margin-bottom: 12px; }
+    td.actions { text-align: right; white-space: nowrap; }
+    td.actions button { margin-left: 6px; }
+    /* Numbers aligned on the right. */
+    .num { text-align: right; }
+    /* Green: the others owe this member. Red: this member owes, or a payment is late. */
+    .owed { color: var(--ok); }
+    .owes { color: var(--danger); }
+    .note, .message { color: var(--muted); }
+    .note { font-size: .85rem; margin: 12px 0 0; }
+    .message { margin: 12px 0 0; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Settlements</h1>
+  <p class="lead">Who owes whom, the transfers that settle it, and which payments are late.</p>
+
+  <!-- 1. The balances. The page writes them from GET /api/settlements/balances. -->
+  <section>
+    <h2>Balances</h2>
+    <p class="lead">What each member paid minus their share, in Expenses and in the Pot,
+      with the payments already received. Green: the others owe them. Red: they owe.</p>
+    <table>
+      <thead><tr><th>Member</th><th class="num">Balance</th></tr></thead>
+      <tbody id="balances"></tbody>
+    </table>
+    <p class="error" id="balances-error" role="alert"></p>
+  </section>
+
+  <!-- 2. Settle up: creates the minimum transfers with POST /api/settlements/transfers. -->
+  <section>
+    <h2>Settle up</h2>
+    <form class="settle-form" id="settle-form">
+      <label>Due date <input name="due_date" type="date" required></label>
+      <button class="primary" type="submit">Create the transfers</button>
+    </form>
+    <p class="note">Creates the fewest transfers that leave everybody even.
+      The transfers that are already planned are not created twice.</p>
+    <p class="message" id="settle-message" role="status"></p>
+    <p class="error" id="settle-error" role="alert"></p>
+  </section>
+
+  <!-- 3. All the transfers, the ones due first at the top. -->
+  <section>
+    <h2>Transfers</h2>
+    <label class="inline">Date for "sent" and "received" <input id="payment-date" type="date"></label>
+    <table>
+      <thead>
+        <tr><th>Who pays</th><th>To</th><th class="num">Amount</th><th>Due date</th><th>Status</th><th></th></tr>
+      </thead>
+      <tbody id="settlements"></tbody>
+    </table>
+    <p class="note">Deleting a pending transfer doesn't cancel the debt: it shows again in the
+      balances, and "Create the transfers" plans it again.</p>
+    <p class="error" id="list-error" role="alert"></p>
+  </section>
+</main>
+</body>
+</html>
