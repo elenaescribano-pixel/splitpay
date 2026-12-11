@@ -244,6 +244,10 @@ The page at http://127.0.0.1:8000/expenses lists the expenses, lets you add, cha
 - `POST /api/bills` — creates a bill and saves it to the database (HTTP 201).
 - `GET /api/bills` — lists saved bills, most recent billing period first (HTTP 200).
 
+The page at http://127.0.0.1:8000/bills lists household bills and lets users add new bills. It includes a category selector, description, amount, billing period, and a "Paid by" dropdown populated from `/api/members`. The page uses the same responsive styling as the Members, Expenses, and Pot pages.
+
+To try it, run `uv run fastapi dev src/splitpay/main.py`, open `/members` to add a member if needed, then visit `/bills`.
+
 **Business rules:**
 - Categories: electricity, water, internet and rent.
 - Amounts must be positive and cannot have fractions of a cent.
@@ -257,7 +261,7 @@ The page at http://127.0.0.1:8000/expenses lists the expenses, lets you add, cha
 
 **Depends on:** Members for payer validation and future occupancy-based calculations, and the shared SQLAlchemy database.
 
-**Next steps:** Implement prorated shares, update/delete endpoints, automated tests, a Bills frontend page and Settlements integration.
+**Next steps:** Implement prorated shares, update/delete endpoints, automated tests and Settlements integration.
 
 ### Pot
 
