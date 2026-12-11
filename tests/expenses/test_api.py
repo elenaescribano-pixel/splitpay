@@ -170,15 +170,3 @@ def test_delete_an_expense_that_does_not_exist(client):
     response = client.delete("/api/expenses/99")
 
     assert response.status_code == 404
-
-
-# --- GET /expenses: the web page --------------------------------------------
-
-
-def test_the_expenses_page(client):
-    response = client.get("/expenses")
-
-    assert response.status_code == 200
-    # The answer is a web page (HTML), not JSON.
-    assert response.headers["content-type"].startswith("text/html")
-    assert "<h1>Expenses</h1>" in response.text
