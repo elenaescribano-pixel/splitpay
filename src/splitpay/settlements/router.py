@@ -1,11 +1,9 @@
 """The API of the settlements module: its endpoints under /api/settlements."""
 
 import datetime
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
 from splitpay.db import get_session
@@ -30,9 +28,6 @@ def get_today() -> datetime.date:
 
 
 TodayDep = Annotated[datetime.date, Depends(get_today)]
-
-# The web page of the module: page.html, in the same folder as this file.
-PAGE = Path(__file__).parent / "page.html"
 
 
 def find_settlement(session: Session, settlement_id: int) -> Settlement:
@@ -141,10 +136,3 @@ def remove_settlement(settlement_id: int, session: SessionDep) -> None:
         storage.delete_settlement(session, settlement)
     except ValueError as error:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from None
-
-
-# GET /settlements -> the web page of the module (not part of the API).
-# include_in_schema=False keeps it out of the /docs page.
-@router.get("/settlements", response_class=HTMLResponse, include_in_schema=False)
-def settlements_page() -> str:
-    return PAGE.read_text(encoding="utf-8")
