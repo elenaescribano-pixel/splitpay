@@ -219,7 +219,7 @@ The things the flat buys (groceries, cleaning products, a new pan...) and who pa
 | `DELETE /api/expenses/{id}` | Delete an expense (204, or 404 if it doesn't exist) |
 | `GET /api/expenses/{id}/shares` | How much of that expense each member has to pay, for example `[{"member_id": 1, "amount": "3.34"}, ...]` (404 if it doesn't exist) |
 
-The page at http://127.0.0.1:8000/expenses lists the expenses, lets you add, change and delete them (delete asks you to click twice), and shows how each expense is split.
+The page `frontend/expenses.html` (http://localhost:5500/expenses.html, see [The web frontend](#the-web-frontend)) lists the expenses, lets you add, change and delete them (delete asks you to click twice), and shows how each expense is split.
 
 **Business rules:**
 - The amount is more than 0.
