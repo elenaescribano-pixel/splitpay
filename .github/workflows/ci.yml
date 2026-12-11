@@ -29,3 +29,42 @@ jobs:
 
       - name: Tests
         run: uv run pytest
+
+  # The same tests again, but on PostgreSQL, the database we use in Docker and Azure.
+  # SQLite and PostgreSQL are not exactly the same, so a test that passes on SQLite
+  # could fail on PostgreSQL. This job catches that.
+  postgres:
+    name: Tests on PostgreSQL
+    runs-on: ubuntu-latest
+    services:
+      # A PostgreSQL container that only lives while the job runs.
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: splitpay
+          # A throwaway password: nobody else can reach this container.
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: splitpay
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U splitpay -d splitpay"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Install Python and the dependencies (from uv.lock)
+        run: uv sync --locked
+
+      - name: Tests on PostgreSQL
+        env:
+          # The tests use this database instead of SQLite in memory (see tests/conftest.py).
+          # localhost: the port 5432 of the container is published on the runner.
+          TEST_DATABASE_URL: postgresql://splitpay:ci-only-password@localhost:5432/splitpay
+        run: uv run pytest
