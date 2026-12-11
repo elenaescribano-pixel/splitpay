@@ -381,6 +381,24 @@ Payments between members to settle up, and which ones are overdue.
 
 Then open http://127.0.0.1:8000/docs to try the endpoints.
 
+## The web frontend
+
+The pages of the app are in `frontend/`, as plain HTML, CSS and JavaScript files, served on their own:
+
+    frontend/
+        index.html   -> the home page: the modules, and whether the API answers
+        config.js    -> API_BASE, the address of the API (the only line to change when the API moves)
+        style.css    -> the common style of every page
+        nav.js       -> the navigation bar, the same on every page
+
+To run it, start the API (above) and, in another terminal:
+
+    uv run python -m http.server 5500 --directory frontend
+
+Then open http://localhost:5500. The API allows that origin (`CORS_ORIGINS` in `settings.py`).
+
+**To add the page of your module**, create `frontend/<module>.html` (for example `budgets.html`) with the same `<head>` as `index.html`: it loads `style.css`, `config.js` and `nav.js`, so it has the common look and the navigation bar. Call the API with `fetch(API_BASE + "/<module>")`, never with a fixed address. The navigation already links to every module, in `PAGES` in `nav.js`.
+
 ## How to start the app with Docker
 
 `docker compose up` starts the whole app in containers: the API (`api`) and a PostgreSQL database (`db`). You only need [Docker Desktop](https://www.docker.com/products/docker-desktop/); Python and uv are inside the image.
