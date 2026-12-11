@@ -42,7 +42,7 @@ Settlements uses Expenses, Bills and Pot to calculate who owes whom, and the das
 
 ## Architecture
 
-One FastAPI app with one router per module, and one SQLite database shared by all the modules. Each module only talks to the database through its own `storage.py`, and the modules use each other through plain Python functions, like `shares(session)`.
+One FastAPI app with one router per module, and one PostgreSQL database shared by all the modules (SQLite if you run it without Docker). Each module only talks to the database through its own `storage.py`, and the modules use each other through plain Python functions, like `shares(session)`.
 
 ```mermaid
 flowchart TB
@@ -57,7 +57,7 @@ flowchart TB
         settlements["settlements"]
     end
 
-    db[("One SQLite database (db.py)<br/>members, expenses, bills,<br/>pot, budgets, settlements tables")]
+    db[("One PostgreSQL database (db.py)<br/>members, expenses, bills,<br/>pot, budgets, settlements tables")]
 
     user -- "HTTP requests to /api/..." --> api
     members & expenses & bills & pot & budgets & settlements --> db
@@ -70,7 +70,7 @@ flowchart TB
 ```
 
 - Each box inside the app is a module folder with the same four files: `models.py`, `schemas.py`, `storage.py` and `router.py`. `main.py` adds each router with `app.include_router`.
-- Every table inherits from the same `Base` in `db.py`, so they are all in the same database file, `splitpay.db`.
+- Every table inherits from the same `Base` in `db.py`, so they are all in the same database (with SQLite, that's the file `splitpay.db`).
 - All the other modules save who did something as a foreign key to `members.id`. Expenses also reads `move_in` and `move_out` to split each expense between the members who lived in the flat that day.
 - A solid arrow is a link that works now. A dashed arrow is a link planned for M3 and M4: `shares(session)` is already in Expenses, and Settlements will use it to work out who owes whom.
 
@@ -79,7 +79,7 @@ flowchart TB
 These are the rules we all follow, so that all the modules fit together in one app.
 
 ### Tools
-Python 3.14, uv, FastAPI, SQLAlchemy, SQLite and Ruff.
+Python 3.14, uv, FastAPI, SQLAlchemy, PostgreSQL (SQLite without Docker), Docker and Ruff.
 
 ### Package names and where each module goes
 The Python package is called `splitpay`, in `src/splitpay/`. Each module is a folder inside it, named after the module in lowercase (`members`, `expenses`, `bills`, `pot`, `budgets`, `settlements`).
@@ -243,7 +243,7 @@ The page at http://127.0.0.1:8000/expenses lists the expenses, lets you add, cha
 - Amounts must be positive and cannot have fractions of a cent.
 - The billing period end cannot precede its start.
 - `paid_by_id` must reference an existing member.
-- Money uses `Decimal` in Python and integer cents in SQLite.
+- Money uses `Decimal` in Python and integer cents in the database.
 
 **Errors:**
 - HTTP 400 for invalid amounts, billing periods or nonexistent members.
