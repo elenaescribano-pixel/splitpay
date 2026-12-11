@@ -4,62 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SplitPay · Members</title>
+    <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
   <style>
-    :root {
-      --bg: #f6f7f9; --surface: #fff; --ink: #1c1f26; --muted: #5d6472;
-      --line: #dfe2e8; --accent: #2f5bd3; --on-accent: #fff; --danger: #b3261e;
-      --bar: #2f5bd3; --bar-bg: #e6e9f0;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #14161b; --surface: #1d2027; --ink: #eceef2; --muted: #a2a8b5;
-        --line: #2f333d; --accent: #7d9bff; --on-accent: #0d1020; --danger: #ff8a80;
-        --bar: #7d9bff; --bar-bg: #2f333d;
-      }
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; background: var(--bg); color: var(--ink);
-      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
-    }
-    main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
-    h1 { font-size: 1.75rem; margin: 0 0 4px; }
-    h2 { font-size: 1.1rem; margin: 0 0 12px; }
-    p.lead { color: var(--muted); margin: 0 0 24px; }
-    section {
-      background: var(--surface); border: 1px solid var(--line);
-      border-radius: 12px; padding: 20px; margin-bottom: 20px;
-    }
+    /* Only what is special about this page: the rest is in style.css. */
     form.member-form { display: grid; gap: 12px; grid-template-columns: 2fr 1fr 1fr auto; align-items: end; }
-    label { display: grid; gap: 4px; font-size: .85rem; color: var(--muted); }
-    input {
-      font: inherit; color: var(--ink); background: var(--bg);
-      border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0;
-    }
-    button {
-      font: inherit; border-radius: 8px; padding: 8px 14px; cursor: pointer;
-      border: 1px solid var(--line); background: var(--surface); color: var(--ink);
-    }
-    button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-    button.danger { color: var(--danger); }
-    button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-    th { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
     td.actions { text-align: right; white-space: nowrap; }
     td.actions button { margin-left: 6px; }
-    .empty { color: var(--muted); }
-    .error { color: var(--danger); min-height: 1.5em; margin: 8px 0 0; }
     .month-row { display: flex; gap: 12px; align-items: end; margin-bottom: 12px; }
-    .bar { height: 8px; border-radius: 4px; background: var(--bar-bg); overflow: hidden; min-width: 80px; }
-    .bar > span { display: block; height: 100%; background: var(--bar); }
-    .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
     @media (max-width: 600px) {
       form.member-form { grid-template-columns: 1fr 1fr; }
       form.member-form label:first-child { grid-column: 1 / -1; }
       th:nth-child(3), td:nth-child(3) { display: none; }
     }
   </style>
+  <script src="config.js"></script>
+  <script src="nav.js" defer></script>
 </head>
 <body>
 <main>
@@ -131,7 +91,7 @@
 
   async function loadMembers() {
     const tbody = document.getElementById("members");
-    const response = await fetch("/api/members");
+    const response = await fetch(API_BASE + "/members");
     const members = await response.json();
     tbody.replaceChildren();
     if (members.length === 0) {
@@ -161,7 +121,7 @@
   async function loadDays() {
     const tbody = document.getElementById("days");
     if (!monthInput.value) return;
-    const response = await fetch(`/api/members/days?month=${monthInput.value}`);
+    const response = await fetch(`${API_BASE}/members/days?month=${monthInput.value}`);
     tbody.replaceChildren();
     if (!response.ok) return;
     for (const d of await response.json()) {
@@ -208,7 +168,7 @@
       return;
     }
     listError.textContent = "";
-    const response = await fetch(`/api/members/${m.id}`, { method: "DELETE" });
+    const response = await fetch(`${API_BASE}/members/${m.id}`, { method: "DELETE" });
     if (!response.ok) listError.textContent = await errorText(response);
     if (editingId === m.id) stopEditing();
     await refresh();
@@ -222,7 +182,7 @@
       move_in: form.move_in.value,
       move_out: form.move_out.value || null,
     };
-    const response = await fetch(editingId ? `/api/members/${editingId}` : "/api/members", {
+    const response = await fetch(editingId ? `${API_BASE}/members/${editingId}` : API_BASE + "/members", {
       method: editingId ? "PUT" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
