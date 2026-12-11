@@ -199,12 +199,12 @@ def overdue_settlements(session: Session, today: datetime.date) -> list[Settleme
 def balances(session: Session) -> dict[int, Decimal]:
     """What each member is owed (+) or owes (-) today: {member id: euros}.
 
-    balance = what they paid - their share, in Expenses and in the Pot, plus
+    balance = what they paid - their share, in Expenses, Bills and the Pot, plus
     the settlements already received. The balances always add up to 0.
     """
     totals = {member.id: Decimal("0.00") for member in session.scalars(select(Member))}
 
-    # What each member paid: their expenses and their deposits into the pot.
+    # What each member paid: their expenses, bills and deposits into the pot.
     for expense in expenses_storage.load_expenses(session):
         totals[expense.paid_by_id] += expense.amount
     for bill in bills_storage.load_bills(session):

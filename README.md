@@ -64,7 +64,7 @@ flowchart TB
 
     expenses -- "who paid, who lived there that day" --> members
     settlements -- "who paid, shares(session)" --> expenses
-    settlements -. "shares(session)" .-> bills
+    settlements -- "who paid, shares(session)" --> bills
     settlements -- "deposits, shares(session)" --> pot
     budgets -- "spent per category" --> expenses
 ```
@@ -72,7 +72,7 @@ flowchart TB
 - Each box inside the app is a module folder with the same four files: `models.py`, `schemas.py`, `storage.py` and `router.py`. `main.py` adds each router with `app.include_router`.
 - Every table inherits from the same `Base` in `db.py`, so they are all in the same database (with SQLite, that's the file `splitpay.db`).
 - All the other modules save who did something as a foreign key to `members.id`. Expenses also reads `move_in` and `move_out` to split each expense between the members who lived in the flat that day.
-- A solid arrow is a link that works now. A dashed arrow is a link planned for M3: Settlements will also read `shares(session)` from Bills, and Budgets will read Expenses to add up what was spent.
+- Every arrow is a link that works now: the modules use each other through plain functions in their `storage.py`, like `shares(session)`.
 
 ## Conventions
 
@@ -375,7 +375,7 @@ Payments between members to settle up, and which ones are overdue.
 - `status`: `pending` (nothing yet), `sent` or `received`.
 - `days_left` and `days_overdue`: counted from the due date until the money is received. After that, both are `null`.
 - `GET /api/settlements/overdue`: the settlements not received by their due date, the most late first.
-- The **balances**: what each member is owed (+) or owes (-). Balance = what they paid − their share, in Expenses and in the Pot, plus the settlements already **received**. They always add up to 0.
+- The **balances**: what each member is owed (+) or owes (-). Balance = what they paid − their share, in Expenses, Bills and the Pot, plus the settlements already **received**. They always add up to 0.
 - The **minimum transfers** that leave everybody even, with a greedy method: the member who owes the most pays the member who is owed the most, as much as possible. At least one of the two ends up even each time, so with n members there are at most n − 1 transfers. If two members owe (or are owed) the same, the lowest id goes first.
 
 **Endpoints:**
@@ -406,9 +406,9 @@ The page `frontend/settlements.html` (http://localhost:8080/settlements.html wit
 
 **Errors (400):** the amount is 0 or less or has more than two decimals; a member doesn't exist; a member pays themselves; a date is in the future; it is received before it was sent; it is marked as sent or received twice; a settlement that isn't pending is changed or deleted; the due date of the transfers is in the past.
 
-**Depends on:** Members (both members are foreign keys to `members.id`); Expenses (`load_expenses` and `shares`) and Pot (`deposits` and `shares`) for the balances.
+**Depends on:** Members (both members are foreign keys to `members.id`); Expenses (`load_expenses` and `shares`), Bills (`load_bills` and `shares`) and Pot (`deposits` and `shares`) for the balances.
 
-**Next steps (M3):** add Bills to the balances when it has its `shares(session)`. Later (M4): a penalty for late payments; partial payments.
+**Next steps (M4):** a penalty for late payments; partial payments.
 
 ## How to start the API
 
