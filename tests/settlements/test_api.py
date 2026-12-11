@@ -204,3 +204,14 @@ def test_overdue_settlements_most_late_first(client, ana_and_ben):
         (ten_days["id"], 10),
         (one_day["id"], 1),
     ]
+
+
+# --- GET /settlements: the web page -----------------------------------------
+
+
+def test_the_settlements_page(client):
+    response = client.get("/settlements")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert "<h1>Settlements</h1>" in response.text
