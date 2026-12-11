@@ -137,3 +137,31 @@ def test_change_a_budget_that_does_not_exist(client_with_member):
     response = client_with_member.put("/api/budgets/99", json=FOOD)
 
     assert response.status_code == 404
+
+
+def test_delete_a_budget(client_with_member):
+    created = client_with_member.post("/api/budgets", json=FOOD).json()
+
+    response = client_with_member.delete(f"/api/budgets/{created['id']}")
+
+    assert response.status_code == 204
+    assert client_with_member.get(f"/api/budgets/{created['id']}").status_code == 404
+    assert client_with_member.get("/api/budgets").json() == []
+
+
+def test_delete_a_budget_that_does_not_exist(client):
+    response = client.delete("/api/budgets/99")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "there is no budget 99"
+
+
+def test_after_deleting_the_same_category_and_month_can_be_added_again(
+    client_with_member,
+):
+    created = client_with_member.post("/api/budgets", json=FOOD).json()
+    client_with_member.delete(f"/api/budgets/{created['id']}")
+
+    response = client_with_member.post("/api/budgets", json=FOOD)
+
+    assert response.status_code == 201

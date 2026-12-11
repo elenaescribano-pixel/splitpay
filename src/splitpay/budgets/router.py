@@ -56,3 +56,12 @@ def change_budget(budget_id: int, new: NewBudget, session: SessionDep) -> Budget
             status.HTTP_404_NOT_FOUND, f"there is no budget {budget_id}"
         )
     return budget
+
+
+# DELETE /api/budgets/3 -> deletes the budget with id 3 (204, or 404 if there is none).
+@router.delete("/api/budgets/{budget_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_budget(budget_id: int, session: SessionDep) -> None:
+    if not storage.delete_budget(session, budget_id):
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, f"there is no budget {budget_id}"
+        )
