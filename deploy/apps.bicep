@@ -4,7 +4,7 @@ targetScope = 'resourceGroup'
 param location string = 'westeurope'
 param registryName string = 'smdg16rv5d7vazt2mg'
 param environmentName string = 'smd-g1-env'
-param imagePullIdentityName string = 'smd-g1-acr-pull'
+param imagePullIdentityName string = 'smd-g1-github'
 
 param imageTag string
 

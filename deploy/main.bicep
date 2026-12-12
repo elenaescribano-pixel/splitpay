@@ -1,14 +1,15 @@
-
 targetScope = 'resourceGroup'
 
-// Shared deployment settings.
+// Shared Azure region.
 param location string = 'westeurope'
 
-// Supplied securely when deploying PostgreSQL.
+// Azure SQL administrator password.
+// Supplied securely at deployment time.
 @secure()
 param administratorPassword string
 
-// Step 1: Registry, network, DNS, and identities.
+// Step 1: Basic Container Registry and
+// Container Apps Consumption environment.
 module infrastructure 'infra.bicep' = {
   name: 'splitpay-infrastructure'
   params: {
@@ -16,19 +17,16 @@ module infrastructure 'infra.bicep' = {
   }
 }
 
-// Step 2: PostgreSQL, after networking exists.
-module database 'postgres.bicep' = {
+// Step 2: Azure SQL Database serverless.
+module database 'sql.bicep' = {
   name: 'splitpay-database'
   params: {
     location: location
     administratorPassword: administratorPassword
   }
-  dependsOn: [
-    infrastructure
-  ]
 }
 
-// Return useful deployment information.
+// Deployment outputs.
 output registryLoginServer string = infrastructure.outputs.registryLoginServer
-output postgresHost string = database.outputs.postgresHost
+output sqlServerHost string = database.outputs.sqlServerHost
 output databaseName string = database.outputs.databaseName
