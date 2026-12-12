@@ -205,7 +205,7 @@ The page `frontend/members.html` (http://localhost:8080/members.html with Docker
 
 The things the flat buys (groceries, cleaning products, a new pan...) and who paid for each one.
 
-**Main entity:** `Expense` (table `expenses`). On `date`, the member `paid_by_id` paid `amount` for something described in `description`, in a `category` (for example `food`).
+**Main entity:** `Expense` (table `expenses`). On `date`, the member `paid_by_id` paid `amount` for something described in `description`, in a `category` from the shared list in Conventions (for example `food`).
 
 **Calculated result**, worked out each time it is asked for (it isn't saved, so it is always right after a change or a delete):
 - The share of each expense: it is split equally between the members who lived in the flat on its date. The split is done in whole cents, and the cents left over go one by one to the first members, so the shares always add up to the amount: 10.00 split by 3 is 3.34 + 3.33 + 3.33.
@@ -222,7 +222,7 @@ The things the flat buys (groceries, cleaning products, a new pan...) and who pa
 | `DELETE /api/expenses/{id}` | Delete an expense (204, or 404 if it doesn't exist) |
 | `GET /api/expenses/{id}/shares` | How much of that expense each member has to pay, for example `[{"member_id": 1, "amount": "3.34"}, ...]` (404 if it doesn't exist) |
 
-The page `frontend/expenses.html` (http://localhost:5500/expenses.html, see [The web frontend](#the-web-frontend)) lists the expenses, lets you add, change and delete them (delete asks you to click twice), and shows how each expense is split.
+The page `frontend/expenses.html` (http://localhost:5500/expenses.html, see [The web frontend](#the-web-frontend)) lists the expenses, lets you add, change and delete them (delete asks you to click twice, and the category is chosen from the shared list), and shows how each expense is split.
 
 **Business rules:**
 - The amount is more than 0.
@@ -233,7 +233,7 @@ The page `frontend/expenses.html` (http://localhost:5500/expenses.html, see [The
 
 **Errors:** 400 if a rule is broken; 404 if there is no expense with that id; 422 if a field is missing or has the wrong type (for example an empty description).
 
-**Depends on:** Members (`paid_by_id` is a foreign key to `members.id`, and the split uses the `move_in` and `move_out` of each member). Settlements depends on Expenses through `shares(session)`.
+**Depends on:** Members (`paid_by_id` is a foreign key to `members.id`, and the split uses the `move_in` and `move_out` of each member). Settlements uses `load_expenses` (who paid) and `shares(session)` (each member's share) for the balances, and Budgets uses `load_expenses` to add up what was spent in each category.
 
 **Next steps (M4):** splits by percentage, by item and by income (they will still give their totals through `shares(session)`, so Settlements doesn't need to change).
 
