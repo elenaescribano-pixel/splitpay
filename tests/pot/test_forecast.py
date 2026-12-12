@@ -81,3 +81,103 @@ def test_a_new_pot_does_not_count_its_first_day():
     assert forecast.status == SHRINKING
     assert forecast.daily_outflow == Decimal("5.00")
     assert forecast.run_out_date == datetime.date(2026, 12, 20)
+
+
+def test_money_put_in_every_month_makes_the_pot_last_longer():
+    # Spending: -100.00 and -50.00 in the last 30 days = 5.00 a day.
+    # Top-ups: 100.00 on 15 October and 100.00 on 15 November. In the 90 days of
+    # the top-up window (12 September to 10 December) that is 200.00 = 2.22 a day.
+    # The pot loses 5.00 - 2.22 = 2.78 a day (7500 / 2700). The balance is
+    # 500 + 200 - 150 = 550.00, which lasts 550 * 2700 // 7500 = 198 days.
+    # 10 December + 198 days = 26 June.
+    movements = [move("2026-09-01", "500.00"), move("2026-10-15", "100.00")]
+    movements += [move("2026-11-15", "100.00"), move("2026-11-20", "-100.00")]
+    movements.append(move("2026-12-05", "-50.00"))
+
+    forecast = predict_run_out(total(movements), movements, TODAY)
+
+    assert forecast.status == SHRINKING
+    assert forecast.daily_outflow == Decimal("2.78")
+    assert forecast.monthly_topups == Decimal("66.67")
+    assert forecast.run_out_date == datetime.date(2027, 6, 26)
+
+
+def test_without_the_top_ups_the_same_spending_runs_out_sooner():
+    # The same spending as before (5.00 a day) but nobody puts money in: the
+    # balance is 500 - 150 = 350.00, so it lasts 70 days (18 February).
+    movements = [move("2026-09-01", "500.00"), move("2026-11-20", "-100.00")]
+    movements.append(move("2026-12-05", "-50.00"))
+
+    forecast = predict_run_out(total(movements), movements, TODAY)
+
+    assert forecast.status == SHRINKING
+    assert forecast.daily_outflow == Decimal("5.00")
+    assert forecast.monthly_topups == Decimal("0.00")
+    assert forecast.run_out_date == datetime.date(2027, 2, 18)
+
+
+def test_top_ups_that_are_bigger_than_the_spending_stop_the_prediction():
+    # Spending: -90.00 in 30 days = 3.00 a day. Top-ups: 150.00 on 15 October and
+    # 150.00 on 5 November = 300.00 in 90 days = 3.33 a day. The 30 days alone have
+    # no top-up and would say "shrinking", but with the 90 days the pot grows.
+    movements = [move("2026-09-01", "100.00"), move("2026-10-15", "150.00")]
+    movements += [move("2026-11-05", "150.00"), move("2026-11-20", "-90.00")]
+
+    forecast = predict_run_out(total(movements), movements, TODAY)
+
+    assert forecast.status == NOT_SHRINKING
+    assert forecast.run_out_date is None
+    assert forecast.daily_outflow is None
+    assert forecast.monthly_topups == Decimal("100.00")
+
+
+def test_a_top_up_older_than_90_days_does_not_count():
+    # The top-up of 20 August is before the top-up window (it starts on 12
+    # September). Spending: -90.00 in 30 days = 3.00 a day. The balance is
+    # 500 + 100 - 90 = 510.00, which lasts 170 days (29 May).
+    movements = [move("2026-08-01", "500.00"), move("2026-08-20", "100.00")]
+    movements.append(move("2026-11-20", "-90.00"))
+
+    forecast = predict_run_out(total(movements), movements, TODAY)
+
+    assert forecast.status == SHRINKING
+    assert forecast.monthly_topups == Decimal("0.00")
+    assert forecast.daily_outflow == Decimal("3.00")
+    assert forecast.run_out_date == datetime.date(2027, 5, 29)
+
+
+def test_a_top_up_in_a_new_pot_counts_but_its_first_day_does_not():
+    # The pot started on 30 November with 100.00 (starting money, not a top-up).
+    # In the 10 days after it: +30.00 and -50.00. Top-ups: 30.00 in 10 days is
+    # 90.00 a month. The pot loses 5.00 - 3.00 = 2.00 a day. The balance is 80.00,
+    # which lasts 40 days (19 January).
+    movements = [move("2026-11-30", "100.00"), move("2026-12-02", "30.00")]
+    movements.append(move("2026-12-06", "-50.00"))
+
+    forecast = predict_run_out(Decimal("80.00"), movements, TODAY)
+
+    assert forecast.status == SHRINKING
+    assert forecast.monthly_topups == Decimal("90.00")
+    assert forecast.daily_outflow == Decimal("2.00")
+    assert forecast.run_out_date == datetime.date(2027, 1, 19)
+
+
+def test_a_top_up_after_today_does_not_count():
+    # The 500.00 of 20 December hasn't happened yet: the same as the new pot above.
+    movements = [move("2026-11-30", "100.00"), move("2026-12-06", "-50.00")]
+    movements.append(move("2026-12-20", "500.00"))
+
+    forecast = predict_run_out(Decimal("50.00"), movements, TODAY)
+
+    assert forecast.status == SHRINKING
+    assert forecast.monthly_topups == Decimal("0.00")
+    assert forecast.run_out_date == datetime.date(2026, 12, 20)
+
+
+def test_there_are_no_top_ups_to_show_without_enough_data():
+    movements = [move("2026-12-04", "100.00"), move("2026-12-06", "20.00")]
+
+    forecast = predict_run_out(Decimal("120.00"), movements, TODAY)
+
+    assert forecast.status == NOT_ENOUGH_DATA
+    assert forecast.monthly_topups is None
