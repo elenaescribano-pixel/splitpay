@@ -16,8 +16,15 @@
   <style>
     /* Only what is special to this page: the common style is in style.css. */
     /* The form: the fields side by side in a grid. */
-    form.expense-form { display: grid; gap: 12px; grid-template-columns: 1fr 2fr 1fr 1fr 1fr; align-items: end; }
+    form.expense-form { display: grid; gap: 12px; grid-template-columns: 1fr 2fr 1fr 1fr 1fr 1fr; align-items: end; }
     form.expense-form .buttons { grid-column: 1 / -1; display: flex; gap: 8px; }
+    /* The boxes of a percent or an item split: as wide as the whole form. */
+    fieldset.split-box { grid-column: 1 / -1; border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin: 0; }
+    fieldset.split-box legend { color: var(--muted); font-size: .85rem; padding: 0 4px; }
+    /* One line per member (percent) or per item: the fields side by side. */
+    .split-row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 8px; }
+    .split-row input[type="number"] { width: 7em; }
+    .split-row label.check { display: inline-flex; gap: 4px; align-items: center; }
     td.actions { text-align: right; white-space: nowrap; }
     td.actions button { margin-left: 6px; }
     /* The row with the split of one expense, under the expense. */
@@ -41,9 +48,39 @@
     <form class="expense-form" id="expense-form">
       <label>Date <input name="date" type="date" required></label>
       <label>Description <input name="description" required maxlength="200" placeholder="Groceries"></label>
-      <label>Category <input name="category" required maxlength="50" placeholder="food"></label>
+      <!-- The same fixed list as the API (src/splitpay/categories.py) and the Budgets
+           page: a free text like "Food" would be refused with error 422. -->
+      <label>Category
+        <select name="category" required>
+          <option value="food">food</option>
+          <option value="cleaning">cleaning</option>
+          <option value="household">household</option>
+          <option value="transport">transport</option>
+          <option value="leisure">leisure</option>
+          <option value="other">other</option>
+        </select>
+      </label>
       <label>Amount (€) <input name="amount" type="number" required min="0.01" step="0.01" placeholder="12.50"></label>
       <label>Paid by <select name="paid_by_id" id="paid-by" required></select></label>
+      <!-- How to split it. The API has three kinds: equally, by percentage, by item. -->
+      <label>Split
+        <select name="split" id="split">
+          <option value="equal">Equally</option>
+          <option value="percent">By percentage</option>
+          <option value="item">By item</option>
+        </select>
+      </label>
+      <!-- Only for "By percentage": one field per member. Hidden until it is chosen. -->
+      <fieldset class="split-box" id="percent-box" hidden>
+        <legend>The percent each member pays (they add up to 100; leave 0 for who doesn't pay)</legend>
+        <div id="percent-rows"></div>
+      </fieldset>
+      <!-- Only for "By item": one line per thing bought, with its price and who uses it. -->
+      <fieldset class="split-box" id="item-box" hidden>
+        <legend>The items (their prices add up to the amount)</legend>
+        <div id="item-rows"></div>
+        <button type="button" id="add-item-btn">Add item</button>
+      </fieldset>
       <div class="buttons">
         <button class="primary" type="submit" id="submit-btn">Add expense</button>
         <button type="button" id="cancel-btn" hidden>Cancel</button>
