@@ -9,9 +9,19 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from splitpay.expenses.models import Expense, ExpensePercentage
+from splitpay.expenses.models import (
+    Expense,
+    ExpenseItem,
+    ExpenseItemUser,
+    ExpensePercentage,
+)
 from splitpay.expenses.schemas import NewExpense
-from splitpay.expenses.splits import lived_there_on, split_by_percent, split_equally
+from splitpay.expenses.splits import (
+    lived_there_on,
+    split_by_item,
+    split_by_percent,
+    split_equally,
+)
 from splitpay.members.models import Member
 
 
@@ -42,19 +52,29 @@ def check_rules(session: Session, new: NewExpense) -> None:
             f"member {new.paid_by_id} didn't live in the flat on {new.date}"
         )
 
-    # Rule 5: the percentages have to be right for the kind of split.
-    check_percentages(session, new)
+    # Rule 5: the percentages and the items have to fit the kind of split.
+    check_split(session, new)
+
+
+def check_split(session: Session, new: NewExpense) -> None:
+    """Raises ValueError if the percentages or the items don't fit the split."""
+    # Percentages are only sent with a "percent" split, and items only with an
+    # "item" split. An "equal" split sends neither.
+    if new.split != "percent" and new.percentages:
+        raise ValueError("percentages are only for a percent split")
+    if new.split != "item" and new.items:
+        raise ValueError("items are only for an item split")
+
+    # Then the checks of each kind of split. "equal" has nothing else to check.
+    if new.split == "percent":
+        check_percentages(session, new)
+    if new.split == "item":
+        check_items(session, new)
 
 
 def check_percentages(session: Session, new: NewExpense) -> None:
-    """Raises ValueError if the percentages don't fit the kind of split."""
-    # An "equal" split doesn't use percentages, so none can be sent.
-    if new.split == "equal":
-        if new.percentages:
-            raise ValueError("percentages are only for a percent split")
-        return  # nothing else to check for an equal split
-
-    # From here on, the split is "percent": it needs at least one percentage.
+    """Raises ValueError if the percentages of a percent split are wrong."""
+    # A percent split needs at least one percentage.
     if not new.percentages:
         raise ValueError("a percent split needs the percentages")
 
@@ -82,12 +102,57 @@ def check_percentages(session: Session, new: NewExpense) -> None:
         raise ValueError(f"the percentages add up to {total}, not 100")
 
 
+def check_items(session: Session, new: NewExpense) -> None:
+    """Raises ValueError if the items of an item split are wrong."""
+    # An item split needs at least one item.
+    if not new.items:
+        raise ValueError("an item split needs the items")
+
+    for item in new.items:
+        # Each price is more than 0 and has cents, like the amount (rules 1, 2).
+        if item.price <= 0:
+            raise ValueError(f"the price of {item.description} must be more than 0")
+        if item.price != round(item.price, 2):
+            raise ValueError(f"{item.price} has more than two decimals")
+
+        # Somebody has to use each item, or nobody would pay for it.
+        if not item.member_ids:
+            raise ValueError(f"nobody uses {item.description}")
+        # set() keeps each id only once. If it is shorter, an id was repeated.
+        if len(set(item.member_ids)) != len(item.member_ids):
+            raise ValueError(f"a member appears more than once in {item.description}")
+        # Each member has to exist.
+        for member_id in item.member_ids:
+            if session.get(Member, member_id) is None:
+                raise ValueError(f"there is no member {member_id}")
+
+    # All the prices together have to be exactly the amount, so nothing is
+    # left without paying and nobody pays too much.
+    total = sum((item.price for item in new.items), Decimal("0"))
+    if total != new.amount:
+        raise ValueError(f"the items add up to {total}, not {new.amount}")
+
+
 def percentage_rows(new: NewExpense) -> list[ExpensePercentage]:
     """The rows of the expense_percentages table for the new data."""
     # One row for each percentage that arrived. It is [] for an equal split.
     return [
         ExpensePercentage(member_id=p.member_id, percent=p.percent)
         for p in new.percentages
+    ]
+
+
+def item_rows(new: NewExpense) -> list[ExpenseItem]:
+    """The rows of the expense_items table (and their users) for the new data."""
+    # One ExpenseItem for each item that arrived, and inside it one
+    # ExpenseItemUser for each member who uses it. It is [] for the other splits.
+    return [
+        ExpenseItem(
+            description=item.description,
+            price=item.price,
+            users=[ExpenseItemUser(member_id=m) for m in item.member_ids],
+        )
+        for item in new.items
     ]
 
 
@@ -109,6 +174,7 @@ def add_expense(session: Session, new: NewExpense) -> Expense:
         split=new.split,
         # SQLAlchemy saves these rows too, with the id of the new expense.
         percentages=percentage_rows(new),
+        items=item_rows(new),
     )
     session.add(expense)  # marks it to be saved (like putting it in the cart)
     session.commit()  # saves it for real in the database (like paying)
@@ -159,6 +225,8 @@ def update_expense(
     # The old percentages are replaced by the new ones. Thanks to delete-orphan
     # in models.py, the old rows are deleted from the database.
     expense.percentages = percentage_rows(new)
+    # The same with the items (and, inside them, their users).
+    expense.items = item_rows(new)
 
     # 4. Save the changes. No session.add() here: the session already knows this
     # expense, because it found it in step 1.
@@ -196,7 +264,8 @@ def members_living_there(session: Session, day: datetime.date) -> list[Member]:
 def expense_shares(session: Session, expense: Expense) -> dict[int, Decimal]:
     """How much of one expense each member has to pay: {member id: euros}.
 
-    With a "percent" split, each member pays their percentage. With an "equal"
+    With a "percent" split, each member pays their percentage. With an "item"
+    split, each item is split between the members who use it. With an "equal"
     split, it is split equally between the members who lived in the flat on the
     day of the expense. Either way, the shares add up to the amount, to the cent.
     """
@@ -204,6 +273,11 @@ def expense_shares(session: Session, expense: Expense) -> dict[int, Decimal]:
     if expense.split == "percent":
         percents = {p.member_id: p.percent for p in expense.percentages}
         return split_by_percent(expense.amount, percents)
+
+    # An item split: a list of (price, member ids), one for each item.
+    if expense.split == "item":
+        items = [(item.price, item.member_ids) for item in expense.items]
+        return split_by_item(items)
 
     # An equal split, like before:
     # The ids of the members who lived there that day, for example [1, 2, 3].
