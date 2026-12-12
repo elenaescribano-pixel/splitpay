@@ -33,3 +33,16 @@ class SettlementOut(NewSettlement):
     status: Literal["pending", "sent", "received"]
     days_left: int | None  # days until the due date; None once received
     days_overdue: int | None  # days past the due date; None once received
+
+
+class NewTransfers(BaseModel):
+    """The data someone sends to create the minimum transfers: only the due date."""
+
+    due_date: datetime.date
+
+
+class BalanceOut(BaseModel):
+    """What a member is owed (+) or owes (-)."""
+
+    member_id: int
+    balance: Decimal

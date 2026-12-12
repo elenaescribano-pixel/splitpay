@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- The page fits the width of a phone or of a computer. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SplitPay · Pot</title>
+  <link rel="icon" href="data:,">
+  <!-- The same <head> as index.html: the common style, the address of the API
+       (config.js), the navigation bar (nav.js) and the code of this page.
+       defer: the scripts run in this order, once the whole page is read. -->
+  <link rel="stylesheet" href="style.css">
+  <script src="config.js" defer></script>
+  <script src="nav.js" defer></script>
+  <script src="pot.js" defer></script>
+  <style>
+    /* Only what is special about this page: the rest is in style.css. */
+    /* The balance: a big number, and the prediction under it. */
+    .balance { font-size: 2rem; font-weight: 600; margin: 0; font-variant-numeric: tabular-nums; }
+    .prediction { color: var(--muted); margin: 4px 0 0; }
+    /* The form: the fields side by side in a grid. */
+    form.pot-form { display: grid; gap: 12px; grid-template-columns: 1fr 2fr 1fr 1fr; align-items: end; }
+    form.pot-form .buttons { grid-column: 1 / -1; display: flex; gap: 8px; }
+    td.actions { text-align: right; white-space: nowrap; }
+    td.actions button { margin-left: 6px; }
+    /* The amounts of the pot are aligned on the right. */
+    .num { text-align: right; }
+    /* Money taken out of the pot is shown in red. */
+    .out { color: var(--danger); }
+    /* On a phone: two fields per row. */
+    @media (max-width: 640px) {
+      form.pot-form { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Pot</h1>
+  <p class="lead">The money the flat keeps together for common things, and when it is going to run out.</p>
+
+  <!-- The balance and the prediction. The page writes them from GET /api/pot/balance. -->
+  <section>
+    <h2>Balance</h2>
+    <p class="balance" id="balance">…</p>
+    <p class="prediction" id="prediction"></p>
+  </section>
+
+  <!-- The form to add a movement. The same form is used to change one. -->
+  <section>
+    <h2 id="form-title">Add a movement</h2>
+    <form class="pot-form" id="pot-form">
+      <label>Date <input name="date" type="date" required></label>
+      <label>Description <input name="description" required maxlength="200" placeholder="Toilet paper"></label>
+      <label>Amount (€) <input name="amount" type="number" required step="0.01" placeholder="-12.50"></label>
+      <label>Member <select name="member_id" id="member" required></select></label>
+      <div class="buttons">
+        <button class="primary" type="submit" id="submit-btn">Add movement</button>
+        <button type="button" id="cancel-btn" hidden>Cancel</button>
+      </div>
+    </form>
+    <p class="lead">A positive amount puts money into the pot. A negative amount (like -12.50) takes it out.</p>
+    <!-- Here the page writes the error message of the API, for example "the pot doesn't have enough money". -->
+    <p class="error" id="form-error" role="alert"></p>
+  </section>
+
+  <!-- The list of all the movements, the newest first. -->
+  <section>
+    <h2>All the movements</h2>
+    <table>
+      <thead><tr><th>Date</th><th>Description</th><th>Member</th><th class="num">Amount</th><th></th></tr></thead>
+      <tbody id="movements"></tbody>
+    </table>
+    <p class="error" id="list-error" role="alert"></p>
+  </section>
+</main>
+
+</body>
+</html>

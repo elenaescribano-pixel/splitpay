@@ -42,7 +42,7 @@ Settlements uses Expenses, Bills and Pot to calculate who owes whom, and the das
 
 ## Architecture
 
-One FastAPI app with one router per module, and one SQLite database shared by all the modules. Each module only talks to the database through its own `storage.py`, and the modules use each other through plain Python functions, like `shares(session)`.
+One FastAPI app with one router per module, and one PostgreSQL database shared by all the modules (SQLite if you run it without Docker). Each module only talks to the database through its own `storage.py`, and the modules use each other through plain Python functions, like `shares(session)`.
 
 ```mermaid
 flowchart TB
@@ -57,29 +57,29 @@ flowchart TB
         settlements["settlements"]
     end
 
-    db[("One SQLite database (db.py)<br/>members, expenses, bills,<br/>pot, budgets, settlements tables")]
+    db[("One PostgreSQL database (db.py)<br/>members, expenses, bills,<br/>pot, budgets, settlements tables")]
 
     user -- "HTTP requests to /api/..." --> api
     members & expenses & bills & pot & budgets & settlements --> db
 
     expenses -- "who paid, who lived there that day" --> members
-    settlements -. "shares(session)" .-> expenses
-    settlements -. "shares(session)" .-> bills
-    settlements -. "balance" .-> pot
-    budgets -. "spent per category" .-> expenses
+    settlements -- "who paid, shares(session)" --> expenses
+    settlements -- "who paid, shares(session)" --> bills
+    settlements -- "deposits, shares(session)" --> pot
+    budgets -- "spent per category" --> expenses
 ```
 
 - Each box inside the app is a module folder with the same four files: `models.py`, `schemas.py`, `storage.py` and `router.py`. `main.py` adds each router with `app.include_router`.
-- Every table inherits from the same `Base` in `db.py`, so they are all in the same database file, `splitpay.db`.
+- Every table inherits from the same `Base` in `db.py`, so they are all in the same database (with SQLite, that's the file `splitpay.db`).
 - All the other modules save who did something as a foreign key to `members.id`. Expenses also reads `move_in` and `move_out` to split each expense between the members who lived in the flat that day.
-- A solid arrow is a link that works now. A dashed arrow is a link planned for M3 and M4: `shares(session)` is already in Expenses, and Settlements will use it to work out who owes whom.
+- Every arrow is a link that works now: the modules use each other through plain functions in their `storage.py`, like `shares(session)`.
 
 ## Conventions
 
 These are the rules we all follow, so that all the modules fit together in one app.
 
 ### Tools
-Python 3.14, uv, FastAPI, SQLAlchemy, SQLite and Ruff.
+Python 3.14, uv, FastAPI, SQLAlchemy, PostgreSQL (SQLite without Docker), Docker and Ruff.
 
 ### Package names and where each module goes
 The Python package is called `splitpay`, in `src/splitpay/`. Each module is a folder inside it, named after the module in lowercase (`members`, `expenses`, `bills`, `pot`, `budgets`, `settlements`).
@@ -118,6 +118,9 @@ Every module's endpoints start with `/api/<module>`. For example:
 - In the database, it is saved as a `DATE` column.
 - In the API, it is written `YYYY-MM-DD`, for example `"2026-11-30"`.
 
+### Categories
+Expenses and Budgets use the same fixed list of categories, in `src/splitpay/categories.py`: `food`, `cleaning`, `household`, `transport`, `leisure` and `other`. A budget limits what is spent in one category, so a budget and its expenses must use exactly the same name (`food`, not `Food` or `groceries`). Any other name is refused with error `422`. Bills has its own categories (`electricity`, `water`, `internet`, `rent`), because a bill is not an expense.
+
 ### Errors
 If the data is wrong (for example a negative amount), `storage.py` raises a `ValueError` and the router answers with error `400` and a message.
 
@@ -127,6 +130,8 @@ Settlements needs to know how much each member has to pay in the other modules. 
     shares(session) -> dict[int, Decimal]
 
 It gives, for each member id, the total that member has to pay, for example `{1: Decimal("40.00"), 2: Decimal("40.00")}`. Settlements only calls this function, and doesn't need to know how each module splits its money.
+
+The shares of each module add up to exactly its amounts, to the cent: 10.00 split by 3 is 3.34 + 3.33 + 3.33, not 3.33 three times. Settlements needs the balances to add up to exactly 0; otherwise the minimum transfers are off by a cent.
 
 The shares of each expense or bill must add up to its amount exactly, to the cent: 10.00 split by 3 is 3.34 + 3.33 + 3.33, not 3.33 three times. Otherwise the balances in Settlements don't add up to 0 and the transfers are off by a cent.
 
@@ -146,14 +151,55 @@ We use trunk-based development: there is only one main branch (`main`), and ever
 
         git pull origin main
 
-5. **When you finish, open a pull request** and write `Closes #<issue number>` in the description, so the issue closes by itself.
-6. **Another member reviews and approves it** before it goes into `main`. Only 1 approval is needed.
-7. **Merge it with a merge commit**, then delete the branch.
-8. **Update the board**: move your issue to In Progress when you start, and it moves to Done when your pull request is merged.
+5. **Before you push, run the same checks as the CI**, and commit the changes that `ruff format` makes, so it doesn't surprise you:
+
+        uv run ruff check .
+        uv run ruff format .
+        uv run pytest
+
+6. **When you finish, open a pull request** and write `Closes #<issue number>` in the description, so the issue closes by itself. The CI (GitHub Actions) runs Ruff and the tests on it, on SQLite and on PostgreSQL (a second check, **Tests on PostgreSQL**): you see a green tick if they pass, or a red cross and **Details** to see what failed.
+7. **Another member reviews and approves it**, and the CI check **Ruff and tests** is green, before it goes into `main`. Only 1 approval is needed.
+8. **Merge it with a merge commit**, then delete the branch.
+9. **Update the board**: move your issue to In Progress when you start, and it moves to Done when your pull request is merged.
 
 ## Modules
 
 Each module has its own section, in the same order as the team table: Members, Expenses, Bills, Pot, Budgets and Settlements. Add yours in its place with a `### <Module>` heading, so that we don't get conflicts in this file.
+
+### Members
+
+The people who share the flat, and the days each one actually lived there.
+
+**Main entity:** `Member` (table `members`). The member called `name` lived in the flat from `move_in` until `move_out` (both days included). `move_out` is empty if they still live there.
+
+**Calculated result**, worked out each time it is asked for (it isn't saved, so it is always right after a change):
+- The days each member stayed in the flat in a month. For example, someone who moved in on 20 November stayed 11 days in November (20 to 30), and someone who still lives there counts until the end of the month.
+- `days_stayed(move_in, move_out, year, month)` in `members/storage.py` does the maths without the database, so other modules can use it. Bills can use it to prorate a bill by days.
+
+**Endpoints:**
+
+| Method and route | What it does |
+|---|---|
+| `POST /api/members` | Add a member |
+| `GET /api/members` | List the members, in the order they moved in |
+| `GET /api/members/{id}` | One member (404 if it doesn't exist) |
+| `PUT /api/members/{id}` | Change a member: send the whole member again, like in `POST` (404 if it doesn't exist) |
+| `DELETE /api/members/{id}` | Delete a member (204, or 404 if it doesn't exist) |
+| `GET /api/members/days?month=2026-11` | The days each member stayed that month, for example `[{"member_id": 1, "name": "Lorena", "month": "2026-11", "days": 30, "days_in_month": 30}, ...]` |
+
+The page `frontend/members.html` (http://localhost:8080/members.html with Docker) lists the members, lets you add, change and delete them, and shows the days in the flat for any month. It is the first page in the frontend shell, and the example for the other modules.
+
+**Business rules:**
+- The name can't be empty.
+- The move-out date can't be before the move-in date.
+- A member who already has expenses, bills or pot movements can't be deleted, because that data would be left without an owner.
+- Changing a member follows the same rules as adding one. If the new data breaks a rule, nothing is changed.
+
+**Errors:** 400 if a rule is broken or the month isn't `YYYY-MM`; 404 if there is no member with that id; 422 if a field is missing or has the wrong type (for example a date that isn't `YYYY-MM-DD`).
+
+**Depends on:** nothing. All the other modules depend on Members: they save who did something as a foreign key to `members.id`, and Expenses reads `move_in` and `move_out` to split each expense between the members who lived in the flat that day.
+
+**Next steps (M3):** Bills uses `days_stayed` to prorate each bill by days. Later (M4): the dashboard shows who lives in the flat each month.
 
 ### Expenses
 
@@ -183,6 +229,8 @@ The things the flat buys (groceries, cleaning products, a new pan...) and who pa
 | `DELETE /api/expenses/{id}` | Delete an expense (204, or 404 if it doesn't exist) |
 | `GET /api/expenses/{id}/shares` | How much of that expense each member has to pay, for example `[{"member_id": 1, "amount": "3.34"}, ...]` (404 if it doesn't exist) |
 
+The page `frontend/expenses.html` (http://localhost:5500/expenses.html, see [The web frontend](#the-web-frontend)) lists the expenses, lets you add, change and delete them (delete asks you to click twice), and shows how each expense is split.
+
 **Business rules:**
 - The amount is more than 0.
 - Money has cents, not fractions of a cent: 12.505 is not valid.
@@ -195,7 +243,7 @@ The things the flat buys (groceries, cleaning products, a new pan...) and who pa
 
 **Depends on:** Members (`paid_by_id` is a foreign key to `members.id`, and the split uses the `move_in` and `move_out` of each member). Settlements depends on Expenses through `shares(session)`.
 
-**Next steps (M3):** a fixed list of categories shared with Budgets. Later (M4): the expenses page; splits by item and by income (they will still give their totals through `shares(session)`, so Settlements doesn't need to change).
+**Next steps (M4):** a split by item (it will still give its totals through `shares(session)`, so Settlements doesn't need to change); choosing the kind of split on the expenses page.
 
 ### Bills
 
@@ -207,12 +255,25 @@ The things the flat buys (groceries, cleaning products, a new pan...) and who pa
 - `POST /api/bills` — creates a bill and saves it to the database (HTTP 201).
 - `GET /api/bills` — lists saved bills, most recent billing period first (HTTP 200).
 
+- `GET /api/bills/{bill_id}` - retrieves one bill (HTTP 200).
+- `PUT /api/bills/{bill_id}` - updates an existing bill (HTTP 200).
+- `DELETE /api/bills/{bill_id}` - deletes a bill (HTTP 204).
+- `GET /api/bills/{bill_id}/shares` - returns each member's prorated share (HTTP 200).
+
+**Frontend:** The Bills page is available at `http://localhost:8080/bills.html` when running the application with Docker Compose (`docker compose up -d --build`).
+
+The page uses the shared `style.css`, `config.js`, and `nav.js` files. Users can create, view, edit, and delete bills, as well as see how each bill is split between members.
+
+**Calculated shares:** Each bill is divided proportionally according to the number of days each member lived in the flat during the billing period. The calculation uses integer cents and distributes rounding remainders deterministically, so every bill is allocated exactly to the cent.
+
+**Settlements integration:** Bills are included in settlement balances. The member who paid a bill is credited with its full amount, and each member's prorated share is subtracted from their balance.
+
 **Business rules:**
 - Categories: electricity, water, internet and rent.
 - Amounts must be positive and cannot have fractions of a cent.
 - The billing period end cannot precede its start.
 - `paid_by_id` must reference an existing member.
-- Money uses `Decimal` in Python and integer cents in SQLite.
+- Money uses `Decimal` in Python and integer cents in the database.
 
 **Errors:**
 - HTTP 400 for invalid amounts, billing periods or nonexistent members.
@@ -220,13 +281,70 @@ The things the flat buys (groceries, cleaning products, a new pan...) and who pa
 
 **Depends on:** Members for payer validation and future occupancy-based calculations, and the shared SQLAlchemy database.
 
-**Next steps:** Implement prorated shares, update/delete endpoints, automated tests, a Bills frontend page and Settlements integration.
+**Next steps:** Implement prorated shares, update/delete endpoints, automated tests and Settlements integration.
+
+### Pot
+
+The money the flat keeps together for common things (cleaning products, toilet paper...), and when it is going to run out.
+
+**Main entity:** `PotMovement` (table `pot_movements`). On `date`, the member `member_id` put money into the pot (`amount` is positive) or took money out of it (`amount` is negative), for something described in `description`. The balance is not saved: it is the sum of all the movements.
+
+**Calculated result**, worked out each time it is asked for (it isn't saved, so it is always right after a change or a delete):
+- The balance: everything put in minus everything taken out.
+- The day the pot runs out, predicted like this:
+  1. We look at the last 30 days, today included. If the pot is newer than that, we look at the days after its first day: the money of the first day is the money the pot started with, not money that came in.
+  2. We add up the movements of those days (money in minus money out). If the total is 0 or more, the pot is not shrinking, so it doesn't run out.
+  3. If not, the pot loses on average `total / days` every day, and the balance lasts `balance / that average` days, rounded down. The day it runs out is today plus those days.
+  4. With less than 7 days of history there is no prediction.
+
+  For example: the pot has 210.00 and in the last 30 days 90.00 more were taken out than put in. That is 3.00 a day, so it runs out in 70 days. Movements after today don't count, because they haven't happened yet.
+
+**Endpoints:**
+
+| Method and route | What it does |
+|---|---|
+| `POST /api/pot` | Put money into the pot (positive amount) or take it out (negative amount) |
+| `GET /api/pot` | List the movements, the newest first |
+| `GET /api/pot/balance` | The balance and the prediction of when the pot runs out |
+| `GET /api/pot/{id}` | One movement (404 if it doesn't exist) |
+| `PUT /api/pot/{id}` | Change a movement: send the whole movement again, like in `POST` (404 if it doesn't exist) |
+| `DELETE /api/pot/{id}` | Delete a movement (204, or 404 if it doesn't exist) |
+
+`GET /api/pot/balance` answers for example:
+
+    {"balance": "210.00", "status": "shrinking", "run_out_date": "2027-02-18", "daily_outflow": "3.00"}
+
+`status` is `shrinking`, `not_shrinking` (`run_out_date` and `daily_outflow` are `null`: the pot doesn't run out) or `not_enough_data` (less than 7 days of history, so also `null`).
+
+The page `frontend/pot.html` (http://localhost:8080/pot.html with Docker, see [The web frontend](#the-web-frontend)) shows the balance and the prediction, lists the movements, and lets you add, change and delete them (delete asks you to click twice).
+
+**Business rules:**
+- The amount can't be 0.
+- Money has cents, not fractions of a cent: 12.505 is not valid.
+- The member has to exist.
+- The pot can't go below 0. This is checked when adding, when changing and when deleting: a movement can't take out more than there is, a deposit can't be changed to less (or deleted) if that money was already taken out, and a withdrawal can't be changed to a bigger one than the pot has.
+- Changing a movement follows the same rules as adding one. If the new data breaks a rule, nothing is changed.
+
+**Errors:** 400 if a rule is broken; 404 if there is no movement with that id; 422 if a field is missing or has the wrong type (for example an empty description or a date that isn't `YYYY-MM-DD`).
+
+**Depends on:** Members (`member_id` is a foreign key to `members.id`). Settlements uses `deposits(session)` and `shares(session)` in `pot/storage.py`: every deposit counts as money its member paid, split between the members living there that day.
+
+**Next steps (M4):** a prediction that also looks at the money that is put in every month; an alert when the pot is about to run out.
 
 ### Budgets
 
 How much the flat wants to spend in each category every month (for example 150.00 on `food` in December), so that the members can see if they are spending too fast.
 
 **Main entity:** `Budget` (table `budgets`). For the `month` (written `YYYY-MM`), the flat plans to spend at most `amount` in the `category` (the same categories as Expenses, for example `food`). `created_by_id` is the member who created it.
+**Calculated result**, worked out each time it is asked for (it isn't saved, so it is always right after a change), in `budgets/progress.py`, without the database:
+- **% spent:** what was spent in the category that month, as a percentage of the budget.
+- **Expected by now:** what the budget allows for the days of the month that have passed, if the money were spent evenly every day. Today counts as passed.
+- **Pace:** `on_track` if what was spent is not more than expected by now, `too_fast` if it is more, `over` if it is more than the whole budget, and `not_started` before the month.
+- **Forecast:** what will be spent by the end of the month at the same daily rate.
+
+For example: 310.00 for `food` in December (31 days) is 10.00 a day. On 10 December, with 80.00 spent, that's 25.8 % spent, 100.00 expected by now, pace `on_track`, and a forecast of 248.00 (8.00 a day).
+
+What was spent comes from Expenses: `spent_by_category(session, month)` in `budgets/storage.py` adds up, with `load_expenses()` of Expenses, the expenses of each category whose date is in that month. `GET /api/budgets/progress` gives the result for every budget of a month.
 
 **Endpoints:**
 
@@ -234,18 +352,26 @@ How much the flat wants to spend in each category every month (for example 150.0
 |---|---|
 | `POST /api/budgets` | Add a budget |
 | `GET /api/budgets` | List the budgets, the most recent month first, then by category |
+| `GET /api/budgets/progress?month=2026-12` | How every budget of that month is going today: its data plus `spent`, `percent_spent`, `expected_by_now`, `forecast` and `pace` (without `month`, the current month) |
+| `GET /api/budgets/{id}` | One budget (404 if it doesn't exist) |
+| `PUT /api/budgets/{id}` | Change a budget: send the whole budget again, like in `POST` (404 if it doesn't exist) |
+| `DELETE /api/budgets/{id}` | Delete a budget (204, or 404 if it doesn't exist) |
+
+The page `frontend/budgets.html` (http://localhost:8080/budgets.html with Docker, see [The web frontend](#the-web-frontend)) lets you add, change and delete budgets (delete asks you to click twice), and shows how every budget of a month is going: what was spent, a progress bar (green on track, orange too fast, red over the budget), the pace and the forecast.
 
 **Business rules:**
 - The amount is more than 0.
 - Money has cents, not fractions of a cent: 12.505 is not valid.
 - The member who created it has to exist.
 - Only one budget per category and month: a second `food` budget for `2026-12` is refused.
+- Changing a budget follows the same rules as adding one. If the new data breaks a rule, nothing is changed.
+- Any budget can be deleted: no other data depends on it. After deleting it, a budget for the same category and month can be added again.
 
-**Errors:** 400 if a rule is broken; 422 if a field is missing or has the wrong type (for example an empty category, or a month that isn't `YYYY-MM`, like `2026-13`).
+**Errors:** 400 if a rule is broken; 404 if there is no budget with that id; 422 if a field is missing or has the wrong type (for example an empty category, or a month that isn't `YYYY-MM`, like `2026-13`).
 
 **Depends on:** Members (`created_by_id` is a foreign key to `members.id`). In M3 it also reads Expenses, to add up what was spent.
 
-**Next steps (M3):** read, change and delete a budget; the calculated result for each budget: how much was spent (the expenses of that category and month), the % spent, the pace (spending faster or slower than the days of the month that have passed) and the forecast of the total at the end of the month; the budgets page. Later (M4): alerts when a category goes over its pace.
+**Next steps (M4):** alerts when a category goes over its pace.
 
 ### Settlements
 
@@ -257,6 +383,8 @@ Payments between members to settle up, and which ones are overdue.
 - `status`: `pending` (nothing yet), `sent` or `received`.
 - `days_left` and `days_overdue`: counted from the due date until the money is received. After that, both are `null`.
 - `GET /api/settlements/overdue`: the settlements not received by their due date, the most late first.
+- The **balances**: what each member is owed (+) or owes (-). Balance = what they paid − their share, in Expenses, Bills and the Pot, plus the settlements already **received**. They always add up to 0.
+- The **minimum transfers** that leave everybody even, with a greedy method: the member who owes the most pays the member who is owed the most, as much as possible. At least one of the two ends up even each time, so with n members there are at most n − 1 transfers. If two members owe (or are owed) the same, the lowest id goes first.
 
 **Endpoints:**
 
@@ -265,22 +393,30 @@ Payments between members to settle up, and which ones are overdue.
 | `POST /api/settlements` | Create a pending settlement |
 | `GET /api/settlements` | List the settlements, the ones due first at the top |
 | `GET /api/settlements/overdue` | The overdue settlements, the most late first |
+| `GET /api/settlements/balances` | The balance of every member |
+| `POST /api/settlements/transfers` | Create the minimum transfers as pending settlements, body `{"due_date": "YYYY-MM-DD"}` (201, an empty list if everybody is even) |
 | `GET /api/settlements/{id}` | One settlement (404 if it doesn't exist) |
 | `POST /api/settlements/{id}/sent` | The payer marks it as sent, body `{"date": "YYYY-MM-DD"}` |
 | `POST /api/settlements/{id}/received` | The receiver marks it as received, body `{"date": "YYYY-MM-DD"}` |
+| `PUT /api/settlements/{id}` | Change a pending settlement: send the whole settlement again, like in `POST` (404 if it doesn't exist) |
 | `DELETE /api/settlements/{id}` | Delete a pending settlement |
+
+The page `frontend/settlements.html` (http://localhost:8080/settlements.html with Docker, see [The web frontend](#the-web-frontend)) shows the balances, creates the minimum transfers with the due date you choose, and lists the transfers with their status (overdue ones in red). From the list you can mark a transfer as sent or received, and delete a pending one (delete asks you to click twice).
 
 **Business rules:**
 - What counts is the day the money **arrives**, not the day it is sent: the receiver needs to be able to use the money. So a settlement that was sent but not received can be overdue.
 - A settlement can be marked as received without being marked as sent first (for example, cash). Then `sent_on` stays empty: the receiver agrees with the day it arrived.
 - The due date is the last day to receive the money. It is overdue from the next day.
-- Only a pending settlement can be deleted. Once money was sent or received, the record stays, so that the history is right.
+- Only a pending settlement can be changed or deleted. Once money was sent or received, the record stays as it is, so that the history is right. Changing it follows the same rules as creating it; if the new data breaks a rule, nothing is changed.
+- The balances only count the settlements that were **received**. To create new transfers, the settlements not received yet also count, because they are already planned: asking for the transfers twice doesn't create them twice.
+- The Pot counts like a shared expense (agreed with the Pot owner): every deposit is money its member paid, split equally between the members who lived in the flat that day. Money taken out of the pot doesn't count: it is spent on flat things, with money that already belongs to everybody.
+- The user chooses the due date of the transfers. It can't be in the past.
 
-**Errors (400):** the amount is 0 or less or has more than two decimals; a member doesn't exist; a member pays themselves; a date is in the future; it is received before it was sent; it is marked as sent or received twice; a settlement that isn't pending is deleted.
+**Errors (400):** the amount is 0 or less or has more than two decimals; a member doesn't exist; a member pays themselves; a date is in the future; it is received before it was sent; it is marked as sent or received twice; a settlement that isn't pending is changed or deleted; the due date of the transfers is in the past.
 
-**Depends on:** Members (both members are foreign keys to `members.id`).
+**Depends on:** Members (both members are foreign keys to `members.id`); Expenses (`load_expenses` and `shares`), Bills (`load_bills` and `shares`) and Pot (`deposits` and `shares`) for the balances.
 
-**Next steps (M3):** calculate the minimum transfers from the balances of Expenses (and Bills), so that the app creates the settlements; a penalty for late payments; partial payments; the settlements page.
+**Next steps (M4):** a penalty for late payments; partial payments.
 
 ## How to start the API
 
@@ -288,6 +424,58 @@ Payments between members to settle up, and which ones are overdue.
     uv run fastapi dev src/splitpay/main.py
 
 Then open http://127.0.0.1:8000/docs to try the endpoints.
+
+## The web frontend
+
+The pages of the app are in `frontend/`, as plain HTML, CSS and JavaScript files, served on their own:
+
+    frontend/
+        index.html   -> the home page: the modules, and whether the API answers
+        config.js    -> API_BASE, the address of the API (the only line to change when the API moves)
+        style.css    -> the common style of every page
+        nav.js       -> the navigation bar, the same on every page
+        members.html -> the Members page: the example to follow for the page of your module
+        pot.html     -> the Pot page
+        pot.js       -> the code of the Pot page
+
+To run it, start the API (above) and, in another terminal:
+
+    uv run python -m http.server 5500 --directory frontend
+
+Then open http://localhost:5500. The API allows that origin (`CORS_ORIGINS` in `settings.py`).
+
+**To add the page of your module**, create `frontend/<module>.html` (for example `budgets.html`) with the same `<head>` as `index.html`: it loads `style.css`, `config.js` and `nav.js`, so it has the common look and the navigation bar. Call the API with `fetch(API_BASE + "/<module>")`, never with a fixed address. The navigation already links to every module, in `PAGES` in `nav.js`.
+
+## How to start the app with Docker
+
+`docker compose up` starts the whole app in containers: the API (`api`), a PostgreSQL database (`db`) and the web frontend (`web`, nginx serving `frontend/`). You only need [Docker Desktop](https://www.docker.com/products/docker-desktop/); Python and uv are inside the image.
+
+1. Create your `.env` from the example, and change the password in it:
+
+        cp .env.example .env
+
+2. Build the image and start everything:
+
+        docker compose up --build
+
+3. Open the app at http://localhost:8080 (the frontend, served by nginx). The API is at http://localhost:8000/api, and its documentation at http://localhost:8000/docs.
+
+Stop it with `Ctrl+C`, or with `docker compose down` from another terminal. The data stays in the `pgdata` volume, so it is still there the next time you start. `docker compose down -v` deletes the volume and all the data.
+
+**If the tables changed** (a module added a column or a new table), an old `pgdata` volume still has the old tables, because `create_tables()` only creates the tables that don't exist yet; it doesn't change them. Until we add migrations, start again with an empty database:
+
+    docker compose down -v
+    docker compose up --build
+
+**Configuration:** the settings come from environment variables, read in `src/splitpay/settings.py`. Each one has a default, so `uv run fastapi dev` keeps working without Docker, with SQLite.
+
+| Variable | What it is | Default (without Docker) | In Docker |
+|---|---|---|---|
+| `DATABASE_URL` | Where the database is | `sqlite:///splitpay.db` | PostgreSQL in the `db` container (set in `compose.yaml`) |
+| `CORS_ORIGINS` | The web pages (origins) allowed to call the API from a browser, separated by commas | `http://localhost:5500,http://127.0.0.1:5500` | `http://localhost:8080,http://127.0.0.1:8080`, the frontend served by nginx (set in `compose.yaml`) |
+| `POSTGRES_PASSWORD` | The password of the database | — | From your `.env`. Never commit `.env`, only `.env.example` |
+
+**Files:** `Dockerfile` (the image of the API), `.dockerignore` (what stays out of the image), `compose.yaml` (the services: `api`, `db` and `web`), `.env.example` (the variables you have to set) and `frontend/` (the pages that the `web` service serves).
 
 ## How to run the tests
 

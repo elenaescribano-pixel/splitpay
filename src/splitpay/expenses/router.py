@@ -1,4 +1,4 @@
-"""The API of the expenses module: its endpoints under /api/expenses.
+"""The API of the expenses module: its endpoints under /api/expenses, and its page.
 
 Like api.py in the lab, but the endpoints belong to a router instead of the app:
 main.py adds this router to the app with app.include_router(router).

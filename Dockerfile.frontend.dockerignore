@@ -1,0 +1,17 @@
+# Files not needed in the frontend Docker image.
+.git
+.github
+.venv
+.env
+.env.*
+__pycache__
+.pytest_cache
+.ruff_cache
+*.pyc
+*.db
+
+# Python backend source and tests.
+src/
+tests/
+
+# Only frontend/ and deploy/ are needed by Dockerfile.frontend.
