@@ -94,6 +94,29 @@ resource containerEnvironment 'Microsoft.App/managedEnvironments@2026-01-01' = {
 }
 
 
+ // Private DNS zone for PostgreSQL Flexible Server.
+resource postgresDns 'Microsoft.Network/privateDnsZones@2024-06-01' = {
+  name: 'splitpay.private.postgres.database.azure.com'
+  location: 'global'
+  tags: {
+    project: 'splitpay'
+    team: 'g1'
+  }
+}
+
+// Allow resources inside our VNet to resolve PostgreSQL addresses.
+resource postgresDnsLink 'Microsoft.Network/privateDnsZones/virtualNetworkLinks@2024-06-01' = {
+  parent: postgresDns
+  name: 'smd-g1-postgres-link'
+  location: 'global'
+  properties: {
+    registrationEnabled: false
+    virtualNetwork: {
+      id: virtualNetwork.id
+    }
+  }
+}
+
 // Dedicated identity for pulling Docker images from ACR.
 resource imagePullIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
   name: 'smd-g1-acr-pull'
@@ -109,3 +132,4 @@ output registryLoginServer string = registry.properties.loginServer
 output environmentName string = containerEnvironment.name
 output imagePullIdentityId string = imagePullIdentity.id
 output imagePullPrincipalId string = imagePullIdentity.properties.principalId
+output postgresPrivateDnsZoneId string = postgresDns.id
