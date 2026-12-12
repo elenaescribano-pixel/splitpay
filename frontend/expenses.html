@@ -41,7 +41,18 @@
     <form class="expense-form" id="expense-form">
       <label>Date <input name="date" type="date" required></label>
       <label>Description <input name="description" required maxlength="200" placeholder="Groceries"></label>
-      <label>Category <input name="category" required maxlength="50" placeholder="food"></label>
+      <!-- The same fixed list as the API (src/splitpay/categories.py) and the Budgets
+           page: a free text like "Food" would be refused with error 422. -->
+      <label>Category
+        <select name="category" required>
+          <option value="food">food</option>
+          <option value="cleaning">cleaning</option>
+          <option value="household">household</option>
+          <option value="transport">transport</option>
+          <option value="leisure">leisure</option>
+          <option value="other">other</option>
+        </select>
+      </label>
       <label>Amount (€) <input name="amount" type="number" required min="0.01" step="0.01" placeholder="12.50"></label>
       <label>Paid by <select name="paid_by_id" id="paid-by" required></select></label>
       <div class="buttons">
