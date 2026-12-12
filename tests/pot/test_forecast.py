@@ -181,3 +181,72 @@ def test_there_are_no_top_ups_to_show_without_enough_data():
 
     assert forecast.status == NOT_ENOUGH_DATA
     assert forecast.monthly_topups is None
+
+
+def test_alert_when_the_pot_is_about_to_run_out():
+    # Started on 30 November with 100.00, then -90.00 on 6 December: 9.00 a day.
+    # The balance is 10.00, which lasts 1 day.
+    movements = [move("2026-11-30", "100.00"), move("2026-12-06", "-90.00")]
+
+    forecast = predict_run_out(Decimal("10.00"), movements, TODAY)
+
+    assert forecast.status == SHRINKING
+    assert forecast.days_left == 1
+    assert forecast.run_out_date == datetime.date(2026, 12, 11)
+    assert forecast.runs_out_soon is True
+
+
+def test_alert_with_exactly_7_days_left():
+    # -50.00 in 10 days = 5.00 a day. The balance is 85 - 50 = 35.00 = 7 days.
+    movements = [move("2026-11-30", "85.00"), move("2026-12-06", "-50.00")]
+
+    forecast = predict_run_out(Decimal("35.00"), movements, TODAY)
+
+    assert forecast.days_left == 7
+    assert forecast.runs_out_soon is True
+
+
+def test_no_alert_with_8_days_left():
+    # The same spending, but the balance is 90 - 50 = 40.00 = 8 days.
+    movements = [move("2026-11-30", "90.00"), move("2026-12-06", "-50.00")]
+
+    forecast = predict_run_out(Decimal("40.00"), movements, TODAY)
+
+    assert forecast.days_left == 8
+    assert forecast.runs_out_soon is False
+
+
+def test_top_ups_can_stop_the_alert():
+    # Without top-ups: balance 70 - 50 = 20.00 at 5.00 a day is 4 days: alert.
+    without = [move("2026-11-30", "70.00"), move("2026-12-06", "-50.00")]
+    # With a top-up of 40.00 the pot loses 1.00 a day, and the balance is 60.00:
+    # 60 days, so there is no alert.
+    with_topup = [*without, move("2026-12-02", "40.00")]
+
+    forecast_without = predict_run_out(total(without), without, TODAY)
+    forecast_with = predict_run_out(total(with_topup), with_topup, TODAY)
+
+    assert forecast_without.runs_out_soon is True
+    assert forecast_with.days_left == 60
+    assert forecast_with.runs_out_soon is False
+
+
+def test_no_alert_if_the_pot_does_not_shrink():
+    # Even with a balance of 0.00, a pot that is not losing money doesn't run out.
+    movements = [move("2026-10-01", "50.00"), move("2026-11-12", "100.00")]
+    movements.append(move("2026-12-01", "-40.00"))
+
+    forecast = predict_run_out(Decimal("0.00"), movements, TODAY)
+
+    assert forecast.status == NOT_SHRINKING
+    assert forecast.days_left is None
+    assert forecast.runs_out_soon is False
+
+
+def test_no_alert_without_enough_data():
+    movements = [move("2026-12-04", "100.00"), move("2026-12-06", "-35.00")]
+
+    forecast = predict_run_out(Decimal("65.00"), movements, TODAY)
+
+    assert forecast.status == NOT_ENOUGH_DATA
+    assert forecast.runs_out_soon is False

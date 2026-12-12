@@ -12,6 +12,7 @@ The method, in plain words:
    (spending per day - top-ups per day) every day, on average.
 4. If that is 0 or less, the pot is not shrinking, so it doesn't run out. If not,
    the balance lasts balance / that average days, rounded down.
+5. Alert: if the pot lasts 7 days or less, it is about to run out.
 """
 
 import datetime
@@ -23,6 +24,7 @@ from splitpay.pot.models import PotMovement
 WINDOW_DAYS = 30  # how many days back we look at the spending
 TOPUP_WINDOW_DAYS = 90  # how many days back we look at the money put in
 MIN_DAYS = 7  # with less history than this, we don't guess
+ALERT_DAYS = 7  # if the pot lasts this many days or less, we warn
 
 SHRINKING = "shrinking"
 NOT_SHRINKING = "not_shrinking"
@@ -31,12 +33,14 @@ NOT_ENOUGH_DATA = "not_enough_data"
 
 @dataclass
 class Forecast:
-    """The prediction. run_out_date and daily_outflow are None if there is none."""
+    """The prediction. If the pot doesn't run out, the run-out values are None."""
 
     status: str  # SHRINKING, NOT_SHRINKING or NOT_ENOUGH_DATA
     run_out_date: datetime.date | None = None
     daily_outflow: Decimal | None = None  # what the pot loses each day, on average
     monthly_topups: Decimal | None = None  # what is put in each month, on average
+    days_left: int | None = None  # the days from today until the pot runs out
+    runs_out_soon: bool = False  # True if days_left is ALERT_DAYS or less
 
 
 def window_start(
@@ -98,4 +102,6 @@ def predict_run_out(
         today + datetime.timedelta(days=days_left),
         daily_outflow,
         monthly_topups,
+        days_left,
+        days_left <= ALERT_DAYS,
     )
