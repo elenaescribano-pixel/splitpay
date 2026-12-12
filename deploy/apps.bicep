@@ -50,7 +50,7 @@ resource api 'Microsoft.App/containerApps@2025-01-01' = {
         }
       ]
       ingress: {
-        external: false
+        external: true
         targetPort: 8000
         transport: 'auto'
         allowInsecure: false
@@ -134,3 +134,4 @@ resource web 'Microsoft.App/containerApps@2025-01-01' = {
 }
 
 output websiteUrl string = 'https://${web.properties.configuration.ingress.fqdn}'
+output apiUrl string = 'https://${api.properties.configuration.ingress.fqdn}'
