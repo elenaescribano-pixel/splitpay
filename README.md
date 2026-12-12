@@ -455,17 +455,17 @@ Then open http://localhost:5500. The API allows that origin (`CORS_ORIGINS` in `
 
 ## How to start the app with Docker
 
-`docker compose up` starts the whole app in containers: the API (`api`), a PostgreSQL database (`db`) and the web frontend (`web`, nginx serving `frontend/`). You only need [Docker Desktop](https://www.docker.com/products/docker-desktop/); Python and uv are inside the image.
+`docker compose up` starts the whole app in containers: the API (`api`), a PostgreSQL database (`db`) and the web frontend (`web`, the nginx image of `Dockerfile.frontend`, the same image that runs in Azure). You only need [Docker Desktop](https://www.docker.com/products/docker-desktop/); Python and uv are inside the image.
 
 1. Create your `.env` from the example, and change the password in it:
 
         cp .env.example .env
 
-2. Build the image and start everything:
+2. Build the images and start everything:
 
         docker compose up --build
 
-3. Open the app at http://localhost:8080 (the frontend, served by nginx). The API is at http://localhost:8000/api, and its documentation at http://localhost:8000/docs.
+3. Open the app at http://localhost:8080 (the frontend, served by nginx). The page calls the API through nginx, at http://localhost:8080/api, the same as in Azure. The API is also at http://localhost:8000/api, and its documentation at http://localhost:8000/docs. If you change a file in `frontend/`, run `docker compose up --build` again: the pages are copied into the image.
 
 Stop it with `Ctrl+C`, or with `docker compose down` from another terminal. The data stays in the `pgdata` volume, so it is still there the next time you start. `docker compose down -v` deletes the volume and all the data.
 
@@ -480,9 +480,10 @@ Stop it with `Ctrl+C`, or with `docker compose down` from another terminal. The 
 |---|---|---|---|
 | `DATABASE_URL` | Where the database is | `sqlite:///splitpay.db` | PostgreSQL in the `db` container (set in `compose.yaml`) |
 | `CORS_ORIGINS` | The web pages (origins) allowed to call the API from a browser, separated by commas | `http://localhost:5500,http://127.0.0.1:5500` | `http://localhost:8080,http://127.0.0.1:8080`, the frontend served by nginx (set in `compose.yaml`) |
+| `API_UPSTREAM` | Where nginx (the `web` service) sends the browser's `/api` requests | — | `http://api:8000`, the `api` service (set in `compose.yaml`). In Azure, the API's Container App: only this value changes |
 | `POSTGRES_PASSWORD` | The password of the database | — | From your `.env`. Never commit `.env`, only `.env.example` |
 
-**Files:** `Dockerfile` (the image of the API), `.dockerignore` (what stays out of the image), `compose.yaml` (the services: `api`, `db` and `web`), `.env.example` (the variables you have to set) and `frontend/` (the pages that the `web` service serves).
+**Files:** `Dockerfile` (the image of the API), `.dockerignore` (what stays out of it), `Dockerfile.frontend` (the image of the frontend: nginx with `frontend/` and the `/api` proxy of `deploy/`), `Dockerfile.frontend.dockerignore` (what stays out of it), `compose.yaml` (the services: `api`, `db` and `web`) and `.env.example` (the variables you have to set).
 
 ## Deployment on Azure
 
