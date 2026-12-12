@@ -18,6 +18,8 @@
     /* The balance: a big number, and the prediction under it. */
     .balance { font-size: 2rem; font-weight: 600; margin: 0; font-variant-numeric: tabular-nums; }
     .prediction { color: var(--muted); margin: 4px 0 0; }
+    /* The alert: shown only when the pot is about to run out. */
+    .alert { border: 1px solid var(--danger); color: var(--danger); border-radius: 8px; padding: 10px 12px; margin: 12px 0 0; font-weight: 600; }
     /* The form: the fields side by side in a grid. */
     form.pot-form { display: grid; gap: 12px; grid-template-columns: 1fr 2fr 1fr 1fr; align-items: end; }
     form.pot-form .buttons { grid-column: 1 / -1; display: flex; gap: 8px; }
@@ -43,6 +45,9 @@
     <h2>Balance</h2>
     <p class="balance" id="balance">…</p>
     <p class="prediction" id="prediction"></p>
+    <p class="prediction" id="topups"></p>
+    <!-- The alert, hidden until the API says the pot is about to run out. -->
+    <p class="alert" id="alert" role="alert" hidden></p>
   </section>
 
   <!-- The form to add a movement. The same form is used to change one. -->
