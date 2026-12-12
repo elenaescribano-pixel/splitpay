@@ -1,7 +1,6 @@
-
 name: Publish SplitPay Images to Azure
 
-# Manual deployment only.
+# Run manually only.
 on:
   workflow_dispatch:
 
@@ -11,7 +10,7 @@ permissions:
 
 jobs:
   publish:
-    name: Build and publish Docker images
+    name: Build images in Azure Container Registry
     runs-on: ubuntu-latest
 
     steps:
@@ -25,32 +24,23 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Log in to Azure Container Registry
-        run: az acr login --name smdg16rv5d7vazt2mg
-
-      - name: Build API image
+      - name: Build API image in Azure
         run: |
-          docker build \
-            -f Dockerfile \
-            -t smdg16rv5d7vazt2mg.azurecr.io/splitpay-api:${{ github.sha }} \
+          az acr build \
+            --registry smdg16rv5d7vazt2mg \
+            --image splitpay-api:${{ github.sha }} \
+            --file Dockerfile \
             .
 
-      - name: Build frontend image
+      - name: Build frontend image in Azure
         run: |
-          docker build \
-            -f Dockerfile.frontend \
-            -t smdg16rv5d7vazt2mg.azurecr.io/splitpay-web:${{ github.sha }} \
+          az acr build \
+            --registry smdg16rv5d7vazt2mg \
+            --image splitpay-web:${{ github.sha }} \
+            --file Dockerfile.frontend \
             .
 
-      - name: Push API image
+      - name: Display published images
         run: |
-          docker push \
-            smdg16rv5d7vazt2mg.azurecr.io/splitpay-api:${{ github.sha }}
-
-      - name: Push frontend image
-        run: |
-          docker push \
-            smdg16rv5d7vazt2mg.azurecr.io/splitpay-web:${{ github.sha }}
-
-      - name: Display image tag
-        run: echo "Published both images with tag ${{ github.sha }}"
+          echo "API: smdg16rv5d7vazt2mg.azurecr.io/splitpay-api:${{ github.sha }}"
+          echo "Web: smdg16rv5d7vazt2mg.azurecr.io/splitpay-web:${{ github.sha }}"
