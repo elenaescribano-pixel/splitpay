@@ -18,6 +18,7 @@ resource registry 'Microsoft.ContainerRegistry/registries@2025-11-01' = {
   properties: {
     adminUserEnabled: false
     publicNetworkAccess: 'Enabled'
+    roleAssignmentMode: 'LegacyRegistryPermissions'
   }
   tags: {
     project: 'splitpay'
@@ -39,6 +40,19 @@ resource containerEnvironment 'Microsoft.App/managedEnvironments@2026-01-01' = {
   }
 }
 
+
+// Dedicated identity for pulling Docker images from ACR.
+resource imagePullIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+  name: 'smd-g1-acr-pull'
+  location: location
+  tags: {
+    project: 'splitpay'
+    team: 'g1'
+  }
+}
+
 output registryName string = registry.name
 output registryLoginServer string = registry.properties.loginServer
 output environmentName string = containerEnvironment.name
+output imagePullIdentityId string = imagePullIdentity.id
+output imagePullPrincipalId string = imagePullIdentity.properties.principalId
