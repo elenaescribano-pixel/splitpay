@@ -20,6 +20,10 @@ resource sqlServer 'Microsoft.Sql/servers@2025-01-01' = {
     administratorLoginPassword: administratorPassword
     version: '12.0'
     minimalTlsVersion: '1.2'
+    // The SQL server has a public endpoint, but no firewall
+    // allow rules are created by this template.
+    // Allow only approved application outbound IP addresses
+    // after the Container Apps environment is provisioned.
     publicNetworkAccess: 'Enabled'
   }
   tags: {
