@@ -517,8 +517,13 @@ flowchart LR
 **How it is deployed**
 
 1. `deploy/main.bicep` creates the registry, the environment and the database (`infra.bicep` and `sql.bicep`). The database password is a `@secure()` parameter given at deployment time.
-2. The workflow **Publish SplitPay Images to Azure** (`.github/workflows/azure-images.yml`, run by hand from the Actions tab) logs in to Azure with OIDC, without stored passwords, and builds both images in the registry with `az acr build`, tagged with the commit.
+2. `The CI workflow` (.github/workflows/ci.yml) runs Ruff, Python tests and PostgreSQL tests. After successful tests on main, GitHub Actions uses Azure OIDC to build both Docker images, tagged with the commit SHA. It automatically deploys the images to both Azure Container Apps and verifies that the API and frontend proxy respond. The separate azure-images.yml workflow remains available for manual image publishing.
 3. `deploy/apps.bicep` creates the two Container Apps with those images. The API gets `DATABASE_URL` as a Container Apps secret; the frontend gets `API_UPSTREAM`, and `deploy/40-render-config.sh` writes `config.js` with `API_BASE = "/api"`, so the browser calls the API through nginx and doesn't need CORS.
+
+**Azure SQL firewall**
+
+The course deployment allows Azure services to connect to Azure SQL using the allow-azure firewall rule (0.0.0.0 to 0.0.0.0). The rule is created with az sql server firewall-rule create on server smd-g1-sql-6rv5d7vazt2mg.
+This also permits connection attempts from other Azure customers' resources. SQL authentication remains required, and production deployments should use more restrictive networking.
 
 **No secrets in the repository:** the database password and `DATABASE_URL` only exist in Azure (a secure parameter and a Container Apps secret), and GitHub uses OIDC with the identifiers in repository variables (`AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`), which are not secrets.
 
