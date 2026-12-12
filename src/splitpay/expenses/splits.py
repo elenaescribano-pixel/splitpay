@@ -60,3 +60,44 @@ def split_equally(amount: Decimal, member_ids: list[int]) -> dict[int, Decimal]:
         # 334 -> 3.34, and 300 -> 3.00 (always two decimals).
         shares[member_id] = Decimal(cents).scaleb(-2)
     return shares
+
+
+def split_by_percent(
+    amount: Decimal, percentages: dict[int, Decimal]
+) -> dict[int, Decimal]:
+    """Splits an amount with a percentage for each member, to the cent.
+
+    percentages is {member id: percent}, and the percents add up to 100
+    (storage.py checks it). Like split_equally, the shares always add up to the
+    amount exactly: the cents left over go one by one to the first members.
+
+    Example: 10.00 with {1: 50, 2: 25, 3: 25} gives
+    {1: Decimal("5.00"), 2: Decimal("2.50"), 3: Decimal("2.50")}.
+
+    Raises ValueError if there are no percentages.
+    """
+    # With no percentages there is nobody to split between.
+    if not percentages:
+        raise ValueError("there are no members to split the amount between")
+
+    # We work in whole cents, like in split_equally: 10.00 euros -> 1000 cents.
+    total_cents = int(amount * 100)
+
+    # First, each member gets their percent of the cents, rounded down.
+    # int() cuts the decimals: 1000 * 33.33 / 100 = 333.3 -> 333 cents.
+    cents = {}
+    for member_id, percent in percentages.items():
+        cents[member_id] = int(total_cents * percent / 100)
+
+    # Rounding down can leave a few cents without an owner: with 33.33 + 33.33 +
+    # 33.34, the members get 333 + 333 + 333 = 999 cents, so 1 cent is left over.
+    left = total_cents - sum(cents.values())
+
+    # The cents left over go one by one to the first members, like in
+    # split_equally. enumerate gives the position: 0, 1, 2...
+    for position, member_id in enumerate(cents):
+        if position < left:
+            cents[member_id] = cents[member_id] + 1
+
+    # Back to euros with two decimals: 334 -> 3.34.
+    return {member_id: Decimal(c).scaleb(-2) for member_id, c in cents.items()}

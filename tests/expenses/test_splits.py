@@ -5,7 +5,7 @@ from decimal import Decimal
 
 import pytest
 
-from splitpay.expenses.splits import lived_there_on, split_equally
+from splitpay.expenses.splits import lived_there_on, split_by_percent, split_equally
 from splitpay.members.models import Member
 
 # A member who lived in the flat from 1 to 30 November, both days included.
@@ -95,3 +95,38 @@ def test_no_members_is_an_error():
     # pytest.raises checks that the code inside raises that error.
     with pytest.raises(ValueError):
         split_equally(Decimal("10.00"), [])
+
+
+# --- split_by_percent -------------------------------------------------------
+
+
+def test_split_by_percent_that_is_exact():
+    # 50%, 25% and 25% of 10.00.
+    percents = {1: Decimal("50"), 2: Decimal("25"), 3: Decimal("25")}
+    assert split_by_percent(Decimal("10.00"), percents) == {
+        1: Decimal("5.00"),
+        2: Decimal("2.50"),
+        3: Decimal("2.50"),
+    }
+
+
+def test_split_by_percent_gives_the_cent_left_over_to_the_first_member():
+    # 33.33% of 10.00 is 3.333, so each one gets 3.33 and 1 cent is left over.
+    percents = {1: Decimal("33.33"), 2: Decimal("33.33"), 3: Decimal("33.34")}
+    assert split_by_percent(Decimal("10.00"), percents) == {
+        1: Decimal("3.34"),
+        2: Decimal("3.33"),
+        3: Decimal("3.33"),
+    }
+
+
+def test_split_by_percent_always_adds_up_to_the_amount():
+    percents = {1: Decimal("12.5"), 2: Decimal("37.5"), 3: Decimal("50")}
+    for amount in ["10.00", "0.01", "99.99", "7.31"]:
+        shares = split_by_percent(Decimal(amount), percents)
+        assert sum(shares.values()) == Decimal(amount)
+
+
+def test_split_by_percent_with_no_percentages_is_an_error():
+    with pytest.raises(ValueError):
+        split_by_percent(Decimal("10.00"), {})
