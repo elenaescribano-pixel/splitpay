@@ -484,6 +484,56 @@ Stop it with `Ctrl+C`, or with `docker compose down` from another terminal. The 
 
 **Files:** `Dockerfile` (the image of the API), `.dockerignore` (what stays out of the image), `compose.yaml` (the services: `api`, `db` and `web`), `.env.example` (the variables you have to set) and `frontend/` (the pages that the `web` service serves).
 
+## Deployment on Azure
+
+The product runs on Azure, in the team's resource group, in West Europe. The infrastructure is written as code in `deploy/` (Bicep), so it can be created again the same way.
+
+**Addresses**
+
+- Frontend: https://splitpay-web-g1.proudtree-5213739f.westeurope.azurecontainerapps.io
+- API: https://splitpay-api-g1.proudtree-5213739f.westeurope.azurecontainerapps.io (the endpoints at [/docs](https://splitpay-api-g1.proudtree-5213739f.westeurope.azurecontainerapps.io/docs))
+
+```mermaid
+flowchart LR
+    user["Browser"] -- "HTTPS" --> web["Container App splitpay-web-g1<br/>nginx: frontend/ and /api proxy"]
+    user -- "HTTPS (its own public address)" --> api
+    web -- "/api (inside the environment)" --> api["Container App splitpay-api-g1<br/>FastAPI"]
+    api -- "DATABASE_URL (a secret)" --> sql[("Azure SQL Database<br/>serverless")]
+    gha["GitHub Actions"] -- "az acr build" --> acr["Container Registry<br/>splitpay-api, splitpay-web images"]
+    acr -- "images" --> web & api
+```
+
+**The Azure resources**
+
+| Resource | Name | Tier and size | What it does |
+|---|---|---|---|
+| Container App (API) | `splitpay-api-g1` | Consumption, 0.5 vCPU, 1 GiB, 0 to 1 replicas | Runs the FastAPI image. External ingress on port 8000, so it has its own public address. |
+| Container App (frontend) | `splitpay-web-g1` | Consumption, 0.25 vCPU, 0.5 GiB, 0 to 1 replicas | Runs the nginx image of the Compose `web` service: serves `frontend/` and passes `/api` to the API. External ingress on port 80. |
+| Container Apps environment | `smd-g1-env` | Consumption workload profile | The shared environment of the two apps. |
+| Container Registry | `smdg16rv5d7vazt2mg` | Basic (10 GB included) | Stores the images `splitpay-api` and `splitpay-web`. |
+| Azure SQL Database | `splitpay-free` on `smd-g1-sql-…` | General Purpose serverless, Gen5, 0.5 to 2 vCores, on the **free offer** (`useFreeLimit`), auto-pause when nobody uses it | The database, as Alberto asked: it pauses by itself when nobody uses it. The API's `DATABASE_URL` secret points to `splitpay-free`. |
+| Managed identity | (university-managed) | — | Lets the Container Apps pull the images from the registry, without passwords. |
+
+**How it is deployed**
+
+1. `deploy/main.bicep` creates the registry, the environment and the database (`infra.bicep` and `sql.bicep`). The database password is a `@secure()` parameter given at deployment time.
+2. The workflow **Publish SplitPay Images to Azure** (`.github/workflows/azure-images.yml`, run by hand from the Actions tab) logs in to Azure with OIDC, without stored passwords, and builds both images in the registry with `az acr build`, tagged with the commit.
+3. `deploy/apps.bicep` creates the two Container Apps with those images. The API gets `DATABASE_URL` as a Container Apps secret; the frontend gets `API_UPSTREAM`, and `deploy/40-render-config.sh` writes `config.js` with `API_BASE = "/api"`, so the browser calls the API through nginx and doesn't need CORS.
+
+**No secrets in the repository:** the database password and `DATABASE_URL` only exist in Azure (a secure parameter and a Container Apps secret), and GitHub uses OIDC with the identifiers in repository variables (`AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`), which are not secrets.
+
+**What it costs** (pay-as-you-go prices for West Europe, from the [Azure Retail Prices API](https://prices.azure.com/api/retail/prices), in USD, December 2026)
+
+| Resource | How it is charged | Price | Estimate per month |
+|---|---|---|---|
+| Container Apps (both) | Per second of vCPU and memory while a replica runs, plus requests. Both have 0 minimum replicas, so they stop when nobody uses them. Every subscription has a free monthly grant of 180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million requests | — | 0 (inside the free grant) |
+| Container Registry | Basic tier, 10 GB included | 0.1666 per day | 5.07 |
+| Image builds (`az acr build`) | Per second of build | 0.0001 per vCPU-second | 0.04 per run of the workflow (both images, about 6 minutes) |
+| Azure SQL Database | The [free offer](https://learn.microsoft.com/azure/azure-sql/database/free-offer): every month, 100,000 vCore-seconds, 32 GB of data and 32 GB of backups are free. With `freeLimitExhaustionBehavior: AutoPause`, if the free limits run out the database pauses until next month instead of charging | 0 | 0 |
+| **Total** | | | **about 5 USD a month** (only the registry) |
+
+To keep the cost low: the Container Apps scale to 0 by themselves and the database pauses by itself, so nothing has to be stopped by hand. The registry is the only cost that runs every day, even when nobody uses the app. 100,000 vCore-seconds are about 55 hours a month at 0.5 vCore, which is enough for a course project.
+
 ## How to run the tests
 
     uv run pytest
