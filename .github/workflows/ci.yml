@@ -68,3 +68,105 @@ jobs:
           # localhost: the port 5432 of the container is published on the runner.
           TEST_DATABASE_URL: postgresql://splitpay:ci-only-password@localhost:5432/splitpay
         run: uv run pytest
+
+  # Publish both images only after BOTH CI jobs pass on main.
+  images:
+    name: Build and publish Azure images
+    needs: [checks, postgres]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Sign in to Azure using OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build and publish API image
+        run: |
+          az acr build \
+            --registry smdg16rv5d7vazt2mg \
+            --image splitpay-api:${{ github.sha }} \
+            --file Dockerfile \
+            .
+
+      - name: Build and publish frontend image
+        run: |
+          az acr build \
+            --registry smdg16rv5d7vazt2mg \
+            --image splitpay-web:${{ github.sha }} \
+            --file Dockerfile.frontend \
+            .
+
+  # Deploy exactly the images built from the successful main commit.
+  deploy:
+    name: Deploy SplitPay to Azure
+    needs: images
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Sign in to Azure using OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy API
+        run: |
+          az containerapp update \
+            --name splitpay-api-g1 \
+            --resource-group rg-smd-g1 \
+            --image smdg16rv5d7vazt2mg.azurecr.io/splitpay-api:${{ github.sha }} \
+            --output none
+
+      - name: Deploy frontend
+        run: |
+          az containerapp update \
+            --name splitpay-web-g1 \
+            --resource-group rg-smd-g1 \
+            --image smdg16rv5d7vazt2mg.azurecr.io/splitpay-web:${{ github.sha }} \
+            --output none
+
+      - name: Verify live API and frontend
+        shell: bash
+        run: |
+          API_URL="https://$(az containerapp show \
+            --name splitpay-api-g1 \
+            --resource-group rg-smd-g1 \
+            --query properties.configuration.ingress.fqdn -o tsv)"
+
+          WEB_URL="https://$(az containerapp show \
+            --name splitpay-web-g1 \
+            --resource-group rg-smd-g1 \
+            --query properties.configuration.ingress.fqdn -o tsv)"
+
+          for attempt in $(seq 1 12); do
+            if curl --silent --show-error --fail --max-time 10 \
+              "$API_URL/api/members" > /dev/null \
+              && curl --silent --show-error --fail --max-time 10 \
+              "$WEB_URL/api/members" > /dev/null; then
+              echo "SplitPay API and frontend proxy are responding."
+              echo "Website: $WEB_URL"
+              exit 0
+            fi
+
+            echo "Health check attempt $attempt failed."
+            sleep 10
+          done
+
+          echo "Deployment health checks failed."
+          exit 1
