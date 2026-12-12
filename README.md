@@ -511,7 +511,7 @@ flowchart LR
 | Container App (frontend) | `splitpay-web-g1` | Consumption, 0.25 vCPU, 0.5 GiB, 0 to 1 replicas | Runs the nginx image of the Compose `web` service: serves `frontend/` and passes `/api` to the API. External ingress on port 80. |
 | Container Apps environment | `smd-g1-env` | Consumption workload profile | The shared environment of the two apps. |
 | Container Registry | `smdg16rv5d7vazt2mg` | Basic (10 GB included) | Stores the images `splitpay-api` and `splitpay-web`. |
-| Azure SQL Database | `splitpay` on `smd-g1-sql-…` | General Purpose serverless, Gen5, 0.5 to 2 vCores, auto-pause after 60 minutes | The database, as Alberto asked: it pauses by itself when nobody uses it. |
+| Azure SQL Database | `splitpay-free` on `smd-g1-sql-…` | General Purpose serverless, Gen5, 0.5 to 2 vCores, on the **free offer** (`useFreeLimit`), auto-pause when nobody uses it | The database, as Alberto asked: it pauses by itself when nobody uses it. The API's `DATABASE_URL` secret points to `splitpay-free`. |
 | Managed identity | (university-managed) | — | Lets the Container Apps pull the images from the registry, without passwords. |
 
 **How it is deployed**
@@ -529,11 +529,10 @@ flowchart LR
 | Container Apps (both) | Per second of vCPU and memory while a replica runs, plus requests. Both have 0 minimum replicas, so they stop when nobody uses them. Every subscription has a free monthly grant of 180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million requests | — | 0 (inside the free grant) |
 | Container Registry | Basic tier, 10 GB included | 0.1666 per day | 5.07 |
 | Image builds (`az acr build`) | Per second of build | 0.0001 per vCPU-second | 0.04 per run of the workflow (both images, about 6 minutes) |
-| Azure SQL Database, compute | Per vCore-hour only while it is active, at least 0.5 vCore. It pauses after 60 minutes without use, and then the compute is free | 0.5739 per vCore-hour (0.29 per hour at 0.5 vCore) | 5.74 if it is active 20 hours in the month |
-| Azure SQL Database, storage | Per GB of the maximum size, also while paused (32 GB, the default) | 0.1369 per GB-month | 4.38 |
-| **Total** | | | **about 15 USD a month** with 20 hours of use; about 9.50 if nobody uses it |
+| Azure SQL Database | The [free offer](https://learn.microsoft.com/azure/azure-sql/database/free-offer): every month, 100,000 vCore-seconds, 32 GB of data and 32 GB of backups are free. With `freeLimitExhaustionBehavior: AutoPause`, if the free limits run out the database pauses until next month instead of charging | 0 | 0 |
+| **Total** | | | **about 5 USD a month** (only the registry) |
 
-To keep the cost low: the Container Apps scale to 0 by themselves and the database pauses by itself, so nothing has to be stopped by hand. The registry and the storage of the database are the only costs that run every day, even when nobody uses the app.
+To keep the cost low: the Container Apps scale to 0 by themselves and the database pauses by itself, so nothing has to be stopped by hand. The registry is the only cost that runs every day, even when nobody uses the app. 100,000 vCore-seconds are about 55 hours a month at 0.5 vCore, which is enough for a course project.
 
 ## How to run the tests
 
