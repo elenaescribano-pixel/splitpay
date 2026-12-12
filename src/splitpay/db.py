@@ -13,6 +13,7 @@ from decimal import Decimal
 
 from sqlalchemy import Integer, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session
+from sqlalchemy.pool import NullPool
 from sqlalchemy.types import TypeDecorator
 
 # Where the database is: it comes from settings.py, with the other settings.
@@ -58,7 +59,19 @@ class Base(DeclarativeBase):
 # 3. engine
 # ---------------------------------------------------------------------------
 # The engine is the connection to the database.
-engine = create_engine(DATABASE_URL)
+
+# Azure SQL serverless should not keep idle database connections open.
+# Local SQLite and PostgreSQL keep their existing connection behavior.
+if DATABASE_URL.startswith("mssql+pyodbc://"):
+    import pyodbc
+
+    # Disable pyodbc's internal connection pooling before connecting.
+    pyodbc.pooling = False
+
+    # NullPool closes database connections when they are returned.
+    engine = create_engine(DATABASE_URL, poolclass=NullPool)
+else:
+    engine = create_engine(DATABASE_URL)
 
 
 # SQLite doesn't check foreign keys unless we ask it to, every time it connects.

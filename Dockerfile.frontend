@@ -1,14 +1,13 @@
-
 # SplitPay frontend for Azure Container Apps.
 FROM nginx:1.29-alpine
 
 # Copy the existing frontend into nginx.
 COPY frontend/ /usr/share/nginx/html/
 
-# Template for the Azure API address.
-COPY deploy/config.js.template /etc/splitpay/config.js.template
+# Reverse proxy configuration template.
+COPY deploy/nginx.conf.template /etc/splitpay/nginx.conf.template
 
-# Generate config.js when the container starts.
+# Generate frontend and proxy configuration at startup.
 COPY deploy/40-render-config.sh /docker-entrypoint.d/40-render-config.sh
 
 RUN chmod +x /docker-entrypoint.d/40-render-config.sh

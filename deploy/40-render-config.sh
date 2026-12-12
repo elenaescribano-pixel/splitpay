@@ -1,13 +1,17 @@
-
 #!/bin/sh
 set -eu
 
-# Require a public API URL before starting the website.
-: "${PUBLIC_API_ORIGIN:?PUBLIC_API_ORIGIN must be set}"
+# Require a backend address before starting nginx.
+: "${API_UPSTREAM:?API_UPSTREAM must be set}"
 
-# Generate the browser configuration from the template.
-envsubst '${PUBLIC_API_ORIGIN}' \
-  < /etc/splitpay/config.js.template \
+# The browser always calls the same website's /api endpoint.
+printf 'const API_BASE = "/api";\n' \
   > /usr/share/nginx/html/config.js
 
-echo "SplitPay frontend API configuration generated."
+# Substitute only API_UPSTREAM.
+# Preserve nginx variables such as $host and $uri.
+envsubst '${API_UPSTREAM}' \
+  < /etc/splitpay/nginx.conf.template \
+  > /etc/nginx/conf.d/default.conf
+
+echo "SplitPay frontend and reverse proxy configured."
