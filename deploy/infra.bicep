@@ -26,6 +26,49 @@ resource registry 'Microsoft.ContainerRegistry/registries@2025-11-01' = {
   }
 }
 
+
+resource virtualNetwork 'Microsoft.Network/virtualNetworks@2024-05-01' = {
+  name: 'smd-g1-vnet'
+  location: location
+  properties: {
+    addressSpace: {
+      addressPrefixes: [
+        '10.42.0.0/24'
+      ]
+    }
+    subnets: [
+      {
+        name: 'container-apps'
+        properties: {
+          addressPrefix: '10.42.0.0/27'
+          delegations: [
+            {
+              name: 'container-apps-delegation'
+              properties: {
+                serviceName: 'Microsoft.App/environments'
+              }
+            }
+          ]
+        }
+      }
+      {
+        name: 'postgresql'
+        properties: {
+          addressPrefix: '10.42.0.32/28'
+          delegations: [
+            {
+              name: 'postgresql-delegation'
+              properties: {
+                serviceName: 'Microsoft.DBforPostgreSQL/flexibleServers'
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
+
 // Hosts the frontend and backend Container Apps.
 // Applications and PostgreSQL are added in later stages.
 resource containerEnvironment 'Microsoft.App/managedEnvironments@2026-01-01' = {
@@ -33,6 +76,16 @@ resource containerEnvironment 'Microsoft.App/managedEnvironments@2026-01-01' = {
   location: location
   properties: {
     zoneRedundant: false
+    vnetConfiguration: {
+    infrastructureSubnetId: resourceId('Microsoft.Network/virtualNetworks/subnets', virtualNetwork.name, 'container-apps')
+    internal: false
+  }
+  workloadProfiles: [
+    {
+      name: 'Consumption'
+      workloadProfileType: 'Consumption'
+    }
+   ]
   }
   tags: {
     project: 'splitpay'
