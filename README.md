@@ -159,17 +159,23 @@ Each module has its own section, in the same order as the team table: Members, E
 
 The things the flat buys (groceries, cleaning products, a new pan...) and who paid for each one.
 
-**Main entity:** `Expense` (table `expenses`). On `date`, the member `paid_by_id` paid `amount` for something described in `description`, in a `category` (for example `food`). `split` says how it is split: `equal` (the default) or `percent`. For a `percent` split, `percentages` has the percent of each member, saved in the table `expense_percentages`:
+**Main entity:** `Expense` (table `expenses`). On `date`, the member `paid_by_id` paid `amount` for something described in `description`, in a `category` (for example `food`). `split` says how it is split: `equal` (the default), `percent` or `item`. For a `percent` split, `percentages` has the percent of each member, saved in the table `expense_percentages`:
 
     "split": "percent",
     "percentages": [{"member_id": 1, "percent": "50"}, {"member_id": 2, "percent": "25"}, {"member_id": 3, "percent": "25"}]
+
+For an `item` split, `items` has each thing bought, its price and who uses it, saved in the tables `expense_items` and `expense_item_users`:
+
+    "split": "item",
+    "items": [{"description": "Bread", "price": "6.00", "member_ids": [1, 2, 3]}, {"description": "Wine", "price": "24.00", "member_ids": [1, 2]}]
 
 **Calculated result**, worked out each time it is asked for (it isn't saved, so it is always right after a change or a delete):
 - The share of each expense:
   - `equal`: split equally between the members who lived in the flat on its date.
   - `percent`: each member in `percentages` pays their percent. 10.00 with 50%, 25% and 25% is 5.00 + 2.50 + 2.50.
+  - `item`: each item is split equally between the members who use it, and each member's parts are added up. In the example above, members 1 and 2 pay 2.00 + 12.00 = 14.00 each, and member 3 pays 2.00.
 
-  Both are done in whole cents, and the cents left over go one by one to the first members, so the shares always add up to the amount: 10.00 split by 3 is 3.34 + 3.33 + 3.33.
+  All are done in whole cents, and the cents left over go one by one to the first members, so the shares always add up to the amount: 10.00 split by 3 is 3.34 + 3.33 + 3.33.
 - `shares(session)` in `expenses/storage.py`: the total each member has to pay for all the expenses, for example `{1: Decimal("40.00"), 2: Decimal("40.00"), 3: Decimal("40.00")}`. Settlements uses it to work out who owes whom.
 
 **Endpoints:**
@@ -189,13 +195,14 @@ The things the flat buys (groceries, cleaning products, a new pan...) and who pa
 - The member who paid has to exist.
 - The member who paid has to live in the flat on the date of the expense (between their `move_in` and `move_out`, both days included).
 - An `equal` split has no percentages. A `percent` split has at least one: each member exists and appears only once, each percent is more than 0 with two decimals at most, and they add up to exactly 100.
+- Percentages are only for a `percent` split, and items only for an `item` split. An `item` split has at least one item: each price is more than 0 with cents, each item has at least one member, each member exists and appears only once in the item, and the prices add up to exactly the amount.
 - Changing an expense follows the same rules as adding one. If the new data breaks a rule, nothing is changed.
 
-**Errors:** 400 if a rule is broken; 404 if there is no expense with that id; 422 if a field is missing or has the wrong type (for example an empty description, or a `split` that isn't `equal` or `percent`).
+**Errors:** 400 if a rule is broken; 404 if there is no expense with that id; 422 if a field is missing or has the wrong type (for example an empty description, or a `split` that isn't `equal`, `percent` or `item`).
 
 **Depends on:** Members (`paid_by_id` is a foreign key to `members.id`, and the split uses the `move_in` and `move_out` of each member). Settlements depends on Expenses through `shares(session)`.
 
-**Next steps (M3):** a fixed list of categories shared with Budgets. Later (M4): the expenses page; splits by item and by income (they will still give their totals through `shares(session)`, so Settlements doesn't need to change).
+**Next steps (M3):** a fixed list of categories shared with Budgets. Later (M4): the expenses page; split by income (they will still give their totals through `shares(session)`, so Settlements doesn't need to change).
 
 ### Bills
 
