@@ -101,3 +101,27 @@ def split_by_percent(
 
     # Back to euros with two decimals: 334 -> 3.34.
     return {member_id: Decimal(c).scaleb(-2) for member_id, c in cents.items()}
+
+
+def split_by_item(items: list[tuple[Decimal, list[int]]]) -> dict[int, Decimal]:
+    """Splits an expense item by item: each item between the members who use it.
+
+    items is a list of (price, member ids), one for each item. Each item is
+    split equally with split_equally, and then each member's parts are added up.
+
+    Example: bread 6.00 for [1, 2, 3] and wine 24.00 for [1, 2] gives
+    {1: Decimal("14.00"), 2: Decimal("14.00"), 3: Decimal("2.00")}.
+
+    Raises ValueError if there are no items, or an item has no members.
+    """
+    if not items:
+        raise ValueError("there are no items to split")
+
+    totals: dict[int, Decimal] = {}
+    for price, member_ids in items:
+        # split_equally raises ValueError if this item has no members.
+        for member_id, amount in split_equally(price, member_ids).items():
+            # .get(member_id, Decimal("0.00")) gives 0.00 the first time we see
+            # this member, and what they already have the next times.
+            totals[member_id] = totals.get(member_id, Decimal("0.00")) + amount
+    return totals

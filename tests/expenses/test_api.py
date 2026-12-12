@@ -26,10 +26,11 @@ def expense(paid_by_id, amount="12.50", description="Groceries"):
         "category": "food",
         "amount": amount,
         "paid_by_id": paid_by_id,
-        # How it is split. The API sends these two back too, so the tests that
+        # How it is split. The API sends these three back too, so the tests that
         # compare the whole answer need them.
         "split": "equal",
         "percentages": [],
+        "items": [],
     }
 
 

@@ -5,7 +5,12 @@ from decimal import Decimal
 
 import pytest
 
-from splitpay.expenses.splits import lived_there_on, split_by_percent, split_equally
+from splitpay.expenses.splits import (
+    lived_there_on,
+    split_by_item,
+    split_by_percent,
+    split_equally,
+)
 from splitpay.members.models import Member
 
 # A member who lived in the flat from 1 to 30 November, both days included.
@@ -130,3 +135,41 @@ def test_split_by_percent_always_adds_up_to_the_amount():
 def test_split_by_percent_with_no_percentages_is_an_error():
     with pytest.raises(ValueError):
         split_by_percent(Decimal("10.00"), {})
+
+
+# --- split_by_item ----------------------------------------------------------
+
+
+def test_split_by_item():
+    # Bread 6.00 for the three of them, and wine 24.00 only for 1 and 2.
+    items = [(Decimal("6.00"), [1, 2, 3]), (Decimal("24.00"), [1, 2])]
+    assert split_by_item(items) == {
+        1: Decimal("14.00"),  # 2.00 of bread + 12.00 of wine
+        2: Decimal("14.00"),
+        3: Decimal("2.00"),  # only the bread
+    }
+
+
+def test_split_by_item_gives_each_cent_left_over_inside_its_item():
+    # 10.00 between 3 gives 3.34 + 3.33 + 3.33, and 1.00 for member 3 alone.
+    items = [(Decimal("10.00"), [1, 2, 3]), (Decimal("1.00"), [3])]
+    assert split_by_item(items) == {
+        1: Decimal("3.34"),
+        2: Decimal("3.33"),
+        3: Decimal("4.33"),
+    }
+
+
+def test_split_by_item_always_adds_up_to_the_prices():
+    items = [(Decimal("7.31"), [1, 2, 3]), (Decimal("0.05"), [2, 4])]
+    assert sum(split_by_item(items).values()) == Decimal("7.36")
+
+
+def test_split_by_item_with_no_items_is_an_error():
+    with pytest.raises(ValueError):
+        split_by_item([])
+
+
+def test_an_item_with_nobody_is_an_error():
+    with pytest.raises(ValueError):
+        split_by_item([(Decimal("5.00"), [])])
