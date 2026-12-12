@@ -235,7 +235,7 @@ For an `item` split, `items` has each thing bought, its price and who uses it, s
 | `DELETE /api/expenses/{id}` | Delete an expense (204, or 404 if it doesn't exist) |
 | `GET /api/expenses/{id}/shares` | How much of that expense each member has to pay, for example `[{"member_id": 1, "amount": "3.34"}, ...]` (404 if it doesn't exist) |
 
-The page `frontend/expenses.html` (http://localhost:5500/expenses.html, see [The web frontend](#the-web-frontend)) lists the expenses, lets you add, change and delete them (delete asks you to click twice, and the category is chosen from the shared list), and shows how each expense is split.
+The page `frontend/expenses.html` (http://localhost:5500/expenses.html, see [The web frontend](#the-web-frontend)) lists the expenses, lets you add, change and delete them (delete asks you to click twice, and the category is chosen from the shared list), and shows how each expense is split. In the form you choose the kind of split: **Equally**, **By percentage** (a percent field for each member) or **By item** (a line for each item, with its price and a box for each member who uses it).
 
 **Business rules:**
 - The amount is more than 0.
@@ -250,7 +250,7 @@ The page `frontend/expenses.html` (http://localhost:5500/expenses.html, see [The
 
 **Depends on:** Members (`paid_by_id` is a foreign key to `members.id`, and the split uses the `move_in` and `move_out` of each member). Settlements uses `load_expenses` (who paid) and `shares(session)` (each member's share) for the balances, and Budgets uses `load_expenses` to add up what was spent in each category.
 
-**Next steps (M4):** choosing the kind of split on the expenses page.
+**Next steps:** a split by income (it would need the income of each member, from Members).
 
 ### Bills
 

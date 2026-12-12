@@ -10,11 +10,21 @@ const cancelBtn = document.getElementById("cancel-btn");
 const formError = document.getElementById("form-error");
 const listError = document.getElementById("list-error");
 const paidBy = document.getElementById("paid-by");
+const splitSelect = document.getElementById("split");
+const percentBox = document.getElementById("percent-box");
+const percentRows = document.getElementById("percent-rows");
+const itemBox = document.getElementById("item-box");
+const itemRows = document.getElementById("item-rows");
+const addItemBtn = document.getElementById("add-item-btn");
 
 // The id of the expense we are changing, or null when we are adding a new one.
 let editingId = null;
 // The names of the members, by id: {1: "Ana", 2: "Ben"}. The list shows names, not ids.
 let names = {};
+// The list of members, as the API sends it. The percent and item boxes need it.
+let members = [];
+// How each kind of split is called on the page.
+const SPLIT_NAMES = { equal: "Split equally", percent: "Split by percentage", item: "Split by item" };
 
 // The date field starts with today's date. toISOString gives "2026-12-07T..."
 // and slice(0, 10) keeps only the first 10 letters: "2026-12-07".
@@ -54,7 +64,7 @@ async function errorText(response) {
 // Reads the members from the API and fills the "Paid by" list with their names.
 async function loadMembers() {
   const response = await fetch(API_BASE + "/members");
-  const members = await response.json();
+  members = await response.json();
   names = {};
   paidBy.replaceChildren();
   for (const m of members) {
@@ -128,6 +138,10 @@ async function toggleSplit(e, tr, button) {
   }
   const shares = await response.json();  // [{member_id: 1, amount: "3.34"}, ...]
   const list = document.createElement("ul");
+  // The first line says how it is split, for example "Split by percentage".
+  const kind = document.createElement("li");
+  kind.textContent = SPLIT_NAMES[e.split] ?? SPLIT_NAMES.equal;
+  list.append(kind);
   for (const s of shares) {
     const li = document.createElement("li");
     li.textContent = `${names[s.member_id] ?? `Member ${s.member_id}`}: ${euros(s.amount)}`;
@@ -144,6 +158,120 @@ async function toggleSplit(e, tr, button) {
   button.textContent = "Hide split";
 }
 
+// --- The percent and item boxes ---------------------------------------------
+
+// Shows the box of the kind of split that is chosen, and hides the other one.
+// The first time a box is shown, it gets its fields.
+function showSplitBox() {
+  const split = splitSelect.value;
+  percentBox.hidden = split !== "percent";
+  itemBox.hidden = split !== "item";
+  if (split === "percent" && percentRows.children.length === 0) fillPercentRows({});
+  if (split === "item" && itemRows.children.length === 0) addItemRow(null);
+}
+
+// Draws one percent field for each member. percents is {member id: percent},
+// for example {1: "50.00"}, to show the percentages of an expense we change.
+function fillPercentRows(percents) {
+  percentRows.replaceChildren();
+  for (const m of members) {
+    const row = document.createElement("div");
+    row.className = "split-row";
+    const label = document.createElement("label");
+    label.textContent = `${m.name} (%) `;
+    const input = document.createElement("input");
+    input.type = "number";
+    input.min = "0";
+    input.max = "100";
+    input.step = "0.01";
+    input.value = percents[m.id] ?? "0";
+    // dataset keeps the id of the member in the field, to read it when sending.
+    input.dataset.memberId = m.id;
+    label.append(input);
+    row.append(label);
+    percentRows.append(row);
+  }
+}
+
+// Adds one line for an item: description, price, and a box for each member.
+// item is an item of an expense we change, or null for an empty line.
+function addItemRow(item) {
+  const row = document.createElement("div");
+  row.className = "split-row item-row";
+  const description = document.createElement("input");
+  description.placeholder = "Wine";
+  description.maxLength = 200;
+  description.value = item?.description ?? "";
+  description.className = "item-description";
+  const price = document.createElement("input");
+  price.type = "number";
+  price.min = "0.01";
+  price.step = "0.01";
+  price.placeholder = "24.00";
+  price.value = item?.price ?? "";
+  price.className = "item-price";
+  row.append(description, price);
+  // One checkbox per member: ticked if they use the item. A new item starts
+  // with everybody ticked, because that is the most common.
+  for (const m of members) {
+    const label = document.createElement("label");
+    label.className = "check";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.value = m.id;
+    box.checked = item ? item.member_ids.includes(m.id) : true;
+    label.append(box, m.name);
+    row.append(label);
+  }
+  // A button to take this item out of the list.
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.textContent = "Remove";
+  remove.className = "danger";
+  remove.onclick = () => row.remove();
+  row.append(remove);
+  itemRows.append(row);
+}
+
+// Reads the boxes and gives the percentages and the items the API expects.
+// Only the box of the chosen split is read: the other list stays empty.
+function readSplit() {
+  const split = splitSelect.value;
+  const percentages = [];
+  const items = [];
+  if (split === "percent") {
+    for (const input of percentRows.querySelectorAll("input")) {
+      // A member with 0 (or empty) doesn't pay, so they don't go in the list.
+      if (Number(input.value) > 0) {
+        percentages.push({ member_id: Number(input.dataset.memberId), percent: input.value });
+      }
+    }
+  }
+  if (split === "item") {
+    for (const row of itemRows.querySelectorAll(".item-row")) {
+      const ticked = row.querySelectorAll("input[type=checkbox]:checked");
+      items.push({
+        description: row.querySelector(".item-description").value,
+        price: row.querySelector(".item-price").value,
+        // [...ticked] turns the ticked boxes into a list, to get their ids.
+        member_ids: [...ticked].map(box => Number(box.value)),
+      });
+    }
+  }
+  return { split, percentages, items };
+}
+
+// Empties both boxes and hides them (back to "Equally").
+function clearSplit() {
+  splitSelect.value = "equal";
+  percentRows.replaceChildren();
+  itemRows.replaceChildren();
+  showSplitBox();
+}
+
+splitSelect.onchange = showSplitBox;
+addItemBtn.onclick = () => addItemRow(null);
+
 // Puts the data of an expense in the form, to change it.
 function startEditing(e) {
   editingId = e.id;
@@ -152,6 +280,20 @@ function startEditing(e) {
   form.category.value = e.category;
   form.amount.value = e.amount;
   form.paid_by_id.value = e.paid_by_id;
+  // The split: the kind, and its percentages or its items.
+  percentRows.replaceChildren();
+  itemRows.replaceChildren();
+  splitSelect.value = e.split;
+  if (e.split === "percent") {
+    // [{member_id: 1, percent: "50.00"}] -> {1: "50.00"}, to fill the fields.
+    const percents = {};
+    for (const p of e.percentages) percents[p.member_id] = p.percent;
+    fillPercentRows(percents);
+  }
+  if (e.split === "item") {
+    for (const item of e.items) addItemRow(item);
+  }
+  showSplitBox();
   formTitle.textContent = `Change "${e.description}"`;
   submitBtn.textContent = "Save changes";
   cancelBtn.hidden = false;  // shows the Cancel button
@@ -164,6 +306,7 @@ function stopEditing() {
   editingId = null;
   form.reset();  // empties the fields
   form.date.value = new Date().toISOString().slice(0, 10);
+  clearSplit();  // back to "Equally", with the boxes empty and hidden
   formTitle.textContent = "Add an expense";
   submitBtn.textContent = "Add expense";
   cancelBtn.hidden = true;
@@ -196,6 +339,8 @@ form.addEventListener("submit", async (event) => {
     category: form.category.value,
     amount: form.amount.value,  // sent as text, like "12.50", so no decimals are lost
     paid_by_id: Number(form.paid_by_id.value),
+    // ...readSplit() adds split, percentages and items to the same object.
+    ...readSplit(),
   };
   const response = await fetch(editingId ? `${API_BASE}/expenses/${editingId}` : `${API_BASE}/expenses`, {
     method: editingId ? "PUT" : "POST",
