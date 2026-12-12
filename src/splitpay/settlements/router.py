@@ -9,7 +9,13 @@ from sqlalchemy.orm import Session
 from splitpay.db import get_session
 from splitpay.settlements import storage
 from splitpay.settlements.models import Settlement
-from splitpay.settlements.schemas import NewSettlement, PaymentDate, SettlementOut
+from splitpay.settlements.schemas import (
+    BalanceOut,
+    NewSettlement,
+    NewTransfers,
+    PaymentDate,
+    SettlementOut,
+)
 
 router = APIRouter(tags=["settlements"])
 
@@ -57,6 +63,27 @@ def list_overdue(session: SessionDep, today: TodayDep) -> list[SettlementOut]:
     return storage.overdue_settlements(session, today)
 
 
+@router.get("/api/settlements/balances")
+def list_balances(session: SessionDep) -> list[BalanceOut]:
+    """What each member is owed (+) or owes (-), with the settlements received."""
+    return [
+        BalanceOut(member_id=member_id, balance=balance)
+        for member_id, balance in storage.balances(session).items()
+    ]
+
+
+@router.post("/api/settlements/transfers", status_code=status.HTTP_201_CREATED)
+def create_transfers(
+    new: NewTransfers, session: SessionDep, today: TodayDep
+) -> list[SettlementOut]:
+    """Creates the minimum transfers as pending settlements, with this due date."""
+    try:
+        created = storage.create_transfers(session, new.due_date, today)
+    except ValueError as error:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from None
+    return [storage.to_out(settlement, today) for settlement in created]
+
+
 @router.get("/api/settlements/{settlement_id}")
 def read_settlement(
     settlement_id: int, session: SessionDep, today: TodayDep
@@ -83,6 +110,18 @@ def mark_received(
     settlement = find_settlement(session, settlement_id)
     try:
         settlement = storage.mark_received(session, settlement, payment.date, today)
+    except ValueError as error:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from None
+    return storage.to_out(settlement, today)
+
+
+@router.put("/api/settlements/{settlement_id}")
+def change_settlement(
+    settlement_id: int, new: NewSettlement, session: SessionDep, today: TodayDep
+) -> SettlementOut:
+    settlement = find_settlement(session, settlement_id)
+    try:
+        settlement = storage.update_settlement(session, settlement, new)
     except ValueError as error:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from None
     return storage.to_out(settlement, today)

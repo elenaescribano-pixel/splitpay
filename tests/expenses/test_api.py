@@ -97,6 +97,18 @@ def test_an_empty_description_is_an_error(client):
     assert response.status_code == 422
 
 
+@pytest.mark.parametrize("category", ["Food", "groceries", "rent", ""])
+def test_a_category_that_is_not_in_the_shared_list_is_an_error(client, category):
+    payer = add_member(client, ANA)
+    response = client.post(
+        "/api/expenses", json={**expense(payer), "category": category}
+    )
+
+    # 422: the categories are a fixed list, shared with Budgets (categories.py).
+    assert response.status_code == 422
+    assert client.get("/api/expenses").json() == []
+
+
 # --- GET /api/expenses/{id}: read one ---------------------------------------
 
 

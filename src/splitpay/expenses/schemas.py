@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from splitpay.categories import Category
+
 
 class Percentage(BaseModel):
     """The part of an expense that one member pays, in a "percent" split."""
@@ -27,7 +29,7 @@ class NewExpense(BaseModel):
 
     date: datetime.date
     description: str = Field(min_length=1, max_length=200)
-    category: str = Field(min_length=1, max_length=50)
+    category: Category
     amount: Decimal
     paid_by_id: int
 

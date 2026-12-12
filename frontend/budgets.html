@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- The page fits the width of a phone or of a computer. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SplitPay · Budgets</title>
+  <link rel="icon" href="data:,">
+  <!-- The same <head> as index.html: the common style, the address of the API
+       (config.js), the navigation bar (nav.js) and the code of this page.
+       defer: the scripts run in this order, once the whole page is read. -->
+  <link rel="stylesheet" href="style.css">
+  <script src="config.js" defer></script>
+  <script src="nav.js" defer></script>
+  <script src="budgets.js" defer></script>
+  <style>
+    /* Only what is special to this page: the common style is in style.css. */
+    :root { --ok: #1e7b3a; --warn: #b06000; }
+    @media (prefers-color-scheme: dark) { :root { --ok: #6fd08c; --warn: #ffb74d; } }
+    /* The form: the fields side by side in a grid. */
+    form.budget-form { display: grid; gap: 12px; grid-template-columns: 1fr 1fr 1fr 1fr; align-items: end; }
+    form.budget-form .buttons { grid-column: 1 / -1; display: flex; gap: 8px; }
+    .month-row { display: flex; gap: 12px; align-items: end; margin-bottom: 12px; }
+    td.actions { text-align: right; white-space: nowrap; }
+    td.actions button { margin-left: 6px; }
+    .num { text-align: right; }
+    /* The progress bar and the pace: green on track, orange too fast, red over. */
+    td.progress { min-width: 140px; }
+    td.progress .bar { margin-bottom: 4px; }
+    .bar > span.on_track { background: var(--ok); }
+    .bar > span.too_fast { background: var(--warn); }
+    .bar > span.over { background: var(--danger); }
+    .pace.on_track { color: var(--ok); }
+    .pace.too_fast { color: var(--warn); }
+    .pace.over { color: var(--danger); }
+    .pace.not_started, .note { color: var(--muted); }
+    .note { font-size: .85rem; margin: 12px 0 0; }
+    /* On a phone: two fields per row, and the forecast column is hidden. */
+    @media (max-width: 640px) {
+      form.budget-form { grid-template-columns: 1fr 1fr; }
+      th:nth-child(6), td:nth-child(6) { display: none; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Budgets</h1>
+  <p class="lead">How much the flat wants to spend in each category every month, and how fast the money goes.</p>
+
+  <section>
+    <h2 id="form-title">Add a budget</h2>
+    <form class="budget-form" id="budget-form">
+      <!-- The same categories as Expenses (src/splitpay/categories.py). -->
+      <label>Category
+        <select name="category" required>
+          <option value="food">food</option>
+          <option value="cleaning">cleaning</option>
+          <option value="household">household</option>
+          <option value="transport">transport</option>
+          <option value="leisure">leisure</option>
+          <option value="other">other</option>
+        </select>
+      </label>
+      <label>Month <input name="month" type="month" required></label>
+      <!-- Text, not a number field: the amount stays an exact text like "150.00". -->
+      <label>Amount (€) <input name="amount" required placeholder="150.00"></label>
+      <label>Created by <select name="created_by_id" id="created-by" required></select></label>
+      <div class="buttons">
+        <button class="primary" type="submit" id="submit-btn">Add budget</button>
+        <button type="button" id="cancel-btn" hidden>Cancel</button>
+      </div>
+    </form>
+    <p class="error" id="form-error" role="alert"></p>
+  </section>
+
+  <section>
+    <h2>How the budgets are going</h2>
+    <div class="month-row">
+      <label>Month <input type="month" id="month"></label>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Category</th><th class="num">Budget</th><th class="num">Spent</th>
+          <th>Progress</th><th>Pace</th><th class="num">Forecast</th><th></th>
+        </tr>
+      </thead>
+      <tbody id="budgets"></tbody>
+    </table>
+    <p class="error" id="list-error" role="alert"></p>
+    <p class="note">Spent: the expenses of that category in that month. Pace: "too fast" if more was spent than the budget allows for the days that have passed. Forecast: what will be spent by the end of the month at the same daily rate.</p>
+  </section>
+</main>
+</body>
+</html>

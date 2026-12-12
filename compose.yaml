@@ -1,0 +1,52 @@
+# The whole SplitPay app. Start everything with: docker compose up --build
+services:
+  # The API: built from our Dockerfile.
+  api:
+    build: .
+    environment:
+      # postgresql://user:password@host:port/database
+      # The host is "db": the name of the service below. Compose gives every
+      # service a name that the other containers can reach.
+      DATABASE_URL: postgresql://splitpay:${POSTGRES_PASSWORD}@db:5432/splitpay
+      # The page served by the web service (nginx, port 8080) calls the API from
+      # the browser, so the API has to allow that origin (CORS).
+      CORS_ORIGINS: http://localhost:8080,http://127.0.0.1:8080
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        # Wait until PostgreSQL answers (its healthcheck), not only until it starts.
+        condition: service_healthy
+
+  # The database: the official PostgreSQL image.
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: splitpay
+      # :? stops "docker compose up" with this message if .env has no password.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in the file .env}
+      POSTGRES_DB: splitpay
+    volumes:
+      # The data lives in the volume pgdata, outside the container,
+      # so it survives "docker compose down" and new builds.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      # pg_isready asks PostgreSQL if it accepts connections.
+      test: ["CMD-SHELL", "pg_isready -U splitpay -d splitpay"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+      
+  # The web frontend: nginx serves the files of frontend/ on port 8080.
+  web:
+    image: nginx:1.29-alpine
+    volumes:
+      # :ro = read-only: nginx can read the pages but never change them.
+      - ./frontend:/usr/share/nginx/html:ro
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:

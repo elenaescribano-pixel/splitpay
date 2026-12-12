@@ -1,10 +1,8 @@
-"""The API of the members module: its endpoints under /api/members, and its page."""
+"""The API of the members module: its endpoints under /api/members."""
 
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
 from splitpay.db import get_session
@@ -15,8 +13,6 @@ from splitpay.members.schemas import MemberDays, MemberOut, NewMember
 router = APIRouter(tags=["members"])
 
 SessionDep = Annotated[Session, Depends(get_session)]
-
-PAGE = Path(__file__).parent / "page.html"
 
 
 def find_member(session: Session, member_id: int) -> Member:
@@ -78,9 +74,3 @@ def remove_member(member_id: int, session: SessionDep) -> None:
         storage.delete_member(session, member)
     except ValueError as error:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from None
-
-
-@router.get("/members", response_class=HTMLResponse, include_in_schema=False)
-def members_page() -> str:
-    """The web page of the members module."""
-    return PAGE.read_text(encoding="utf-8")
