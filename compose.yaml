@@ -37,12 +37,15 @@ services:
       timeout: 5s
       retries: 15
       
-  # The web frontend: nginx serves the files of frontend/ on port 8080.
+  # The web frontend: the same nginx image that runs in Azure (Dockerfile.frontend),
+  # so Compose and Azure use one image and only the environment variables change.
   web:
-    image: nginx:1.29-alpine
-    volumes:
-      # :ro = read-only: nginx can read the pages but never change them.
-      - ./frontend:/usr/share/nginx/html:ro
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    environment:
+      # nginx passes the browser's /api requests to the api service, by its name.
+      API_UPSTREAM: http://api:8000
     ports:
       - "8080:80"
     depends_on:
