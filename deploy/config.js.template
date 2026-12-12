@@ -1,2 +1,0 @@
-
-const API_BASE = "${PUBLIC_API_ORIGIN}/api";

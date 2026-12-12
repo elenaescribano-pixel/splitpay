@@ -1,14 +1,13 @@
-
 targetScope = 'resourceGroup'
 
-// Deploy only inside the selected resource group.
+// Azure region.
 param location string = 'westeurope'
 
-// Unique, lowercase registry name.
+// Unique registry name and Container Apps environment.
 var registryName = 'smdg1${uniqueString(resourceGroup().id)}'
 var environmentName = 'smd-g1-env'
 
-// Stores the Docker images for SplitPay.
+// Basic Container Registry for SplitPay Docker images.
 resource registry 'Microsoft.ContainerRegistry/registries@2025-11-01' = {
   name: registryName
   location: location
@@ -18,6 +17,7 @@ resource registry 'Microsoft.ContainerRegistry/registries@2025-11-01' = {
   properties: {
     adminUserEnabled: false
     publicNetworkAccess: 'Enabled'
+    roleAssignmentMode: 'LegacyRegistryPermissions'
   }
   tags: {
     project: 'splitpay'
@@ -25,13 +25,18 @@ resource registry 'Microsoft.ContainerRegistry/registries@2025-11-01' = {
   }
 }
 
-// Hosts the frontend and backend Container Apps.
-// Applications and PostgreSQL are added in later stages.
+// Consumption environment for the API and frontend.
 resource containerEnvironment 'Microsoft.App/managedEnvironments@2026-01-01' = {
   name: environmentName
   location: location
   properties: {
     zoneRedundant: false
+    workloadProfiles: [
+      {
+        name: 'Consumption'
+        workloadProfileType: 'Consumption'
+      }
+    ]
   }
   tags: {
     project: 'splitpay'
@@ -39,6 +44,7 @@ resource containerEnvironment 'Microsoft.App/managedEnvironments@2026-01-01' = {
   }
 }
 
+// Existing university-managed identity is not recreated here.
 output registryName string = registry.name
 output registryLoginServer string = registry.properties.loginServer
 output environmentName string = containerEnvironment.name

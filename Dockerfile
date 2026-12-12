@@ -2,6 +2,23 @@
 # A fixed tag (not "latest"), so the image built today is the same as next month.
 FROM ghcr.io/astral-sh/uv:0.13.7-python3.14-trixie-slim
 
+# Install Microsoft's ODBC Driver 18 for Azure SQL Database.
+# The package also installs the ODBC libraries required by pyodbc.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        gnupg \
+    && curl -fsSL \
+        https://packages.microsoft.com/config/debian/13/packages-microsoft-prod.deb \
+        -o /tmp/packages-microsoft-prod.deb \
+    && dpkg -i /tmp/packages-microsoft-prod.deb \
+    && rm /tmp/packages-microsoft-prod.deb \
+    && apt-get update \
+    && ACCEPT_EULA=Y apt-get install -y --no-install-recommends \
+        msodbcsql18 \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # copy: uv copies the packages instead of linking them (links fail in Docker).
