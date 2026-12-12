@@ -1,0 +1,56 @@
+
+name: Publish SplitPay Images to Azure
+
+# Manual deployment only.
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  publish:
+    name: Build and publish Docker images
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to Azure using OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Log in to Azure Container Registry
+        run: az acr login --name smdg16rv5d7vazt2mg
+
+      - name: Build API image
+        run: |
+          docker build \
+            -f Dockerfile \
+            -t smdg16rv5d7vazt2mg.azurecr.io/splitpay-api:${{ github.sha }} \
+            .
+
+      - name: Build frontend image
+        run: |
+          docker build \
+            -f Dockerfile.frontend \
+            -t smdg16rv5d7vazt2mg.azurecr.io/splitpay-web:${{ github.sha }} \
+            .
+
+      - name: Push API image
+        run: |
+          docker push \
+            smdg16rv5d7vazt2mg.azurecr.io/splitpay-api:${{ github.sha }}
+
+      - name: Push frontend image
+        run: |
+          docker push \
+            smdg16rv5d7vazt2mg.azurecr.io/splitpay-web:${{ github.sha }}
+
+      - name: Display image tag
+        run: echo "Published both images with tag ${{ github.sha }}"
