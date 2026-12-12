@@ -20,10 +20,9 @@ resource sqlServer 'Microsoft.Sql/servers@2025-01-01' = {
     administratorLoginPassword: administratorPassword
     version: '12.0'
     minimalTlsVersion: '1.2'
-    // The SQL server has a public endpoint, but no firewall
-    // allow rules are created by this template.
-    // Allow only approved application outbound IP addresses
-    // after the Container Apps environment is provisioned.
+    // Public SQL access is enabled for the course deployment.
+    // The Azure-services firewall rule is configured separately
+    // using the Azure CLI, following the course lab.
     publicNetworkAccess: 'Enabled'
   }
   tags: {
@@ -35,7 +34,7 @@ resource sqlServer 'Microsoft.Sql/servers@2025-01-01' = {
 // Low-cost Azure SQL Database serverless.
 resource sqlDatabase 'Microsoft.Sql/servers/databases@2023-08-01' = {
   parent: sqlServer
-  name: 'splitpay'
+  name: 'splitpay-free'
   location: location
   sku: {
     name: 'GP_S_Gen5'
@@ -44,6 +43,8 @@ resource sqlDatabase 'Microsoft.Sql/servers/databases@2023-08-01' = {
     capacity: 2
   }
   properties: {
+    useFreeLimit: true
+    freeLimitExhaustionBehavior: 'AutoPause'
     autoPauseDelay: 60
     minCapacity: json('0.5')
     requestedBackupStorageRedundancy: 'Local'
