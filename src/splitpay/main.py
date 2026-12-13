@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from splitpay.bills.router import router as bills_router
 from splitpay.budgets.router import router as budgets_router
+from splitpay.dashboard.router import router as dashboard_router
 from splitpay.db import create_tables
 from splitpay.expenses.router import router as expenses_router
 from splitpay.members.router import router as members_router
@@ -40,3 +41,4 @@ app.include_router(pot_router)
 app.include_router(bills_router)
 app.include_router(budgets_router)
 app.include_router(settlements_router)
+app.include_router(dashboard_router)
