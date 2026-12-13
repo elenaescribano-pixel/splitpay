@@ -9,15 +9,79 @@
   <script src="config.js" defer></script>
   <script src="nav.js" defer></script>
   <script src="index.js" defer></script>
+  <style>
+    /* Only for the dashboard: a grid of cards, one for each module. */
+    :root { --ok: #1e7b3a; }
+    @media (prefers-color-scheme: dark) { :root { --ok: #6fd08c; } }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px;
+      text-decoration: none;
+      color: inherit;
+    }
+    .card:hover { border-color: var(--accent); }
+    .card .label { font-size: 0.8rem; color: var(--muted); }
+    .card .value {
+      font-size: 1.4rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .card .note { font-size: 0.85rem; color: var(--muted); }
+    .warn { color: var(--danger); }
+    .owed { color: var(--ok); }
+  </style>
 </head>
 <body>
   <main>
     <h1>SplitPay</h1>
     <p class="lead">Shared expenses for flatmates: who lives in the flat, what you spend, the bills, the shared pot, the budgets and who owes whom.</p>
 
+    <!-- The dashboard: one card per module, from GET /api/dashboard. -->
     <section>
-      <h2>The API</h2>
-      <p id="api-status" class="empty">Checking the API…</p>
+      <h2 id="dashboard-title">This month</h2>
+      <p id="dashboard-status" class="empty">Loading the dashboard… (the first time it can take up to a minute, while the database wakes up)</p>
+
+      <div class="cards" id="cards" hidden>
+        <a class="card" href="members.html">
+          <div class="label">Members living in the flat</div>
+          <div class="value" id="members-living"></div>
+        </a>
+        <a class="card" href="expenses.html">
+          <div class="label">Spent this month</div>
+          <div class="value" id="spent"></div>
+        </a>
+        <a class="card" href="bills.html">
+          <div class="label">Bills this month</div>
+          <div class="value" id="bills"></div>
+        </a>
+        <a class="card" href="pot.html">
+          <div class="label">Money in the pot</div>
+          <div class="value" id="pot-balance"></div>
+          <div class="note" id="pot-note"></div>
+        </a>
+        <a class="card" href="budgets.html">
+          <div class="label">Budgets at risk</div>
+          <div class="value" id="budgets-count"></div>
+          <div class="note" id="budgets-note"></div>
+        </a>
+        <a class="card" href="settlements.html">
+          <div class="label">Late payments</div>
+          <div class="value" id="overdue"></div>
+        </a>
+      </div>
+
+      <h2 id="balances-title" hidden>Who owes whom</h2>
+      <table id="balances-table" hidden>
+        <thead><tr><th>Member</th><th class="num">Balance</th></tr></thead>
+        <tbody id="balances"></tbody>
+      </table>
     </section>
 
     <section>
