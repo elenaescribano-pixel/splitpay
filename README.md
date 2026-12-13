@@ -38,11 +38,14 @@ Out of scope for now: real payments between members, bank integrations and mobil
 | Alejandro Jiménez Gómez | @alejimenezg99 | Settlements | Settlement | Minimum transfers and overdue payments | Containers and configuration |
 
 ## Cross-module feature
-Settlements uses Expenses, Bills and Pot to calculate who owes whom, and the dashboard combines all modules.
+Two features need several modules together:
+
+- **Settlements** uses Expenses, Bills and Pot to calculate who owes whom.
+- **The dashboard** (the home page, `GET /api/dashboard`) combines all six modules in one summary of the month: members living in the flat, what was spent, the bills, the money in the pot and when it runs out, the budgets at risk, each member's balance and the late payments. See [Dashboard](#dashboard).
 
 ## Architecture
 
-One FastAPI app with one router per module, and one PostgreSQL database shared by all the modules (SQLite if you run it without Docker). Each module only talks to the database through its own `storage.py`, and the modules use each other through plain Python functions, like `shares(session)`.
+One FastAPI app with one router per module, and one database shared by all the modules: PostgreSQL with Docker Compose, Azure SQL on Azure, and SQLite if you run it without Docker. Each module only talks to the database through its own `storage.py`, and the modules use each other through plain Python functions, like `shares(session)`.
 
 ```mermaid
 flowchart TB
@@ -55,9 +58,10 @@ flowchart TB
         pot["pot"]
         budgets["budgets"]
         settlements["settlements"]
+        dashboard["dashboard<br/>(no table)"]
     end
 
-    db[("One PostgreSQL database (db.py)<br/>members, expenses, bills,<br/>pot, budgets, settlements tables")]
+    db[("One database (db.py)<br/>members, expenses, bills,<br/>pot, budgets, settlements tables")]
 
     user -- "HTTP requests to /api/..." --> api
     members & expenses & bills & pot & budgets & settlements --> db
@@ -67,9 +71,10 @@ flowchart TB
     settlements -- "who paid, shares(session)" --> bills
     settlements -- "deposits, shares(session)" --> pot
     budgets -- "spent per category" --> expenses
+    dashboard -- "the summary of the month" --> members & expenses & bills & pot & budgets & settlements
 ```
 
-- Each box inside the app is a module folder with the same four files: `models.py`, `schemas.py`, `storage.py` and `router.py`. `main.py` adds each router with `app.include_router`.
+- Each box inside the app is a module folder with the same four files: `models.py`, `schemas.py`, `storage.py` and `router.py`. `main.py` adds each router with `app.include_router`. The dashboard is the exception: it has no table, so it has no `models.py`; it only reads the other modules.
 - Every table inherits from the same `Base` in `db.py`, so they are all in the same database (with SQLite, that's the file `splitpay.db`).
 - All the other modules save who did something as a foreign key to `members.id`. Expenses also reads `move_in` and `move_out` to split each expense between the members who lived in the flat that day.
 - Every arrow is a link that works now: the modules use each other through plain functions in their `storage.py`, like `shares(session)`.
@@ -428,6 +433,28 @@ The page `frontend/settlements.html` (http://localhost:8080/settlements.html wit
 
 **Next steps (M4):** a penalty for late payments; partial payments.
 
+### Dashboard
+
+Owner: Juan (shared job: Frontend shell and dashboard). It has no table of its own: `src/splitpay/dashboard/storage.py` builds it from the `storage.py` of every module, the same way Settlements uses `shares(session)`.
+
+**Calculated result:** the summary of the month of today, worked out each time it is asked for:
+
+| Field | From | What it is |
+|---|---|---|
+| `members_living` | Members (`days_per_member`) | how many members lived in the flat at least one day this month |
+| `spent` | Expenses (`load_expenses`) | the total of the expenses of this month |
+| `bills` | Bills (`load_bills`) | the total of the bills whose period starts this month |
+| `pot_balance`, `pot_run_out_date`, `pot_runs_out_soon` | Pot (`pot_balance`) | the money in the pot, when it runs out, and the alert |
+| `budgets_at_risk` | Budgets (`progress_of_month`) | the categories of this month whose pace is `too_fast` or `over` |
+| `balances` | Settlements (`balances`) + Members | what each member is owed (+) or owes (-), with their name |
+| `overdue` | Settlements (`overdue_settlements`) | how many payments are late |
+
+**Endpoint:** `GET /api/dashboard`, for example `{"month": "2026-12", "members_living": 2, "spent": "50.00", ..., "overdue": 1}`. Amounts are text with two decimals, like in every module.
+
+The home page `frontend/index.html` shows it as six cards, one per module (each one a link to its page), and a table of who owes whom. What needs attention is in red: the pot runs out soon, a budget goes too fast or is over, late payments, or a member who owes money.
+
+**Tests:** `tests/dashboard/test_api.py` fills every module with data in December and November, and checks that only December counts.
+
 ## How to start the API
 
     uv sync
@@ -440,7 +467,8 @@ Then open http://127.0.0.1:8000/docs to try the endpoints.
 The pages of the app are in `frontend/`, as plain HTML, CSS and JavaScript files, served on their own:
 
     frontend/
-        index.html   -> the home page: the modules, and whether the API answers
+        index.html   -> the home page: the dashboard of the month, and the list of modules
+        index.js     -> the code of the dashboard (GET /api/dashboard)
         config.js    -> API_BASE, the address of the API (the only line to change when the API moves)
         style.css    -> the common style of every page
         nav.js       -> the navigation bar, the same on every page
