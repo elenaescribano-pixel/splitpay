@@ -25,6 +25,8 @@ WINDOW_DAYS = 30  # how many days back we look at the spending
 TOPUP_WINDOW_DAYS = 90  # how many days back we look at the money put in
 MIN_DAYS = 7  # with less history than this, we don't guess
 ALERT_DAYS = 7  # if the pot lasts this many days or less, we warn
+# a month counts as 30 days, so the average doesn't depend on which month it is
+DAYS_PER_MONTH = 30
 
 SHRINKING = "shrinking"
 NOT_SHRINKING = "not_shrinking"
@@ -85,7 +87,7 @@ def predict_run_out(
         (m.amount for m in past if m.date >= topup_start and m.amount > 0),
         Decimal("0.00"),
     )
-    monthly_topups = round(topups / topup_days * 30, 2)
+    monthly_topups = round(topups / topup_days * DAYS_PER_MONTH, 2)
 
     # The pot loses spent / days - topups / topup_days a day. To not round the
     # averages, we multiply everything by days * topup_days. Then the loss per day

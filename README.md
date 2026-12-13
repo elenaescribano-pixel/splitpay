@@ -294,6 +294,7 @@ The money the flat keeps together for common things (cleaning products, toilet p
 - The day the pot runs out, predicted like this:
   1. Spending: we look at the last 30 days, today included, and add up the money taken out. If the pot is newer than that, we look at the days after its first day: the money of the first day is the money the pot started with, not money that came in.
   2. Top-ups: money is usually put in once a month, so 30 days can have a deposit or not by chance. That is why the money put in is counted over the last 90 days (also from the day after the first day if the pot is newer). Its average is also shown per month.
+     Here "per month" means 30 days, so the average doesn't depend on which month it is.
   3. Each one is divided by its days, to get an average per day. The pot loses `spending per day - top-ups per day` every day. If that is 0 or less, the pot is not shrinking, so it doesn't run out.
   4. If not, the balance lasts `balance / that average` days, rounded down. The day it runs out is today plus those days.
   5. With less than 7 days of history there is no prediction.
