@@ -299,12 +299,15 @@ The money the flat keeps together for common things (cleaning products, toilet p
 **Calculated result**, worked out each time it is asked for (it isn't saved, so it is always right after a change or a delete):
 - The balance: everything put in minus everything taken out.
 - The day the pot runs out, predicted like this:
-  1. We look at the last 30 days, today included. If the pot is newer than that, we look at the days after its first day: the money of the first day is the money the pot started with, not money that came in.
-  2. We add up the movements of those days (money in minus money out). If the total is 0 or more, the pot is not shrinking, so it doesn't run out.
-  3. If not, the pot loses on average `total / days` every day, and the balance lasts `balance / that average` days, rounded down. The day it runs out is today plus those days.
-  4. With less than 7 days of history there is no prediction.
+  1. Spending: we look at the last 30 days, today included, and add up the money taken out. If the pot is newer than that, we look at the days after its first day: the money of the first day is the money the pot started with, not money that came in.
+  2. Top-ups: money is usually put in once a month, so 30 days can have a deposit or not by chance. That is why the money put in is counted over the last 90 days (also from the day after the first day if the pot is newer). Its average is also shown per month.
+     Here "per month" means 30 days, so the average doesn't depend on which month it is.
+  3. Each one is divided by its days, to get an average per day. The pot loses `spending per day - top-ups per day` every day. If that is 0 or less, the pot is not shrinking, so it doesn't run out.
+  4. If not, the balance lasts `balance / that average` days, rounded down. The day it runs out is today plus those days.
+  5. With less than 7 days of history there is no prediction.
 
-  For example: the pot has 210.00 and in the last 30 days 90.00 more were taken out than put in. That is 3.00 a day, so it runs out in 70 days. Movements after today don't count, because they haven't happened yet.
+  For example: the pot has 550.00. In the last 30 days 150.00 were taken out (5.00 a day), and in the last 90 days 200.00 were put in (66.67 a month, 2.22 a day). The pot loses 2.78 a day, so it runs out in 198 days. Without those top-ups it would lose 5.00 a day and last only 110 days. Movements after today don't count, because they haven't happened yet.
+- The alert: `runs_out_soon` is true when the pot lasts 7 days or less (`days_left`).
 
 **Endpoints:**
 
@@ -319,11 +322,11 @@ The money the flat keeps together for common things (cleaning products, toilet p
 
 `GET /api/pot/balance` answers for example:
 
-    {"balance": "210.00", "status": "shrinking", "run_out_date": "2027-02-18", "daily_outflow": "3.00"}
+    {"balance": "210.00", "status": "shrinking", "run_out_date": "2027-02-18", "daily_outflow": "3.00", "monthly_topups": "0.00", "days_left": 70, "runs_out_soon": false}
 
-`status` is `shrinking`, `not_shrinking` (`run_out_date` and `daily_outflow` are `null`: the pot doesn't run out) or `not_enough_data` (less than 7 days of history, so also `null`).
+`status` is `shrinking`, `not_shrinking` (`run_out_date`, `daily_outflow` and `days_left` are `null`: the pot doesn't run out) or `not_enough_data` (less than 7 days of history, so also `null`, and `monthly_topups` too). `daily_outflow` is what the pot loses each day after counting the top-ups, and `monthly_topups` is the money put in each month, on average. `runs_out_soon` is the alert: it is `true` only if the pot lasts 7 days or less.
 
-The page `frontend/pot.html` (http://localhost:8080/pot.html with Docker, see [The web frontend](#the-web-frontend)) shows the balance and the prediction, lists the movements, and lets you add, change and delete them (delete asks you to click twice).
+The page `frontend/pot.html` (http://localhost:8080/pot.html with Docker, see [The web frontend](#the-web-frontend)) shows the balance, the prediction, the money put in every month and a red alert when the pot is about to run out, lists the movements, and lets you add, change and delete them (delete asks you to click twice).
 
 **Business rules:**
 - The amount can't be 0.
@@ -336,7 +339,7 @@ The page `frontend/pot.html` (http://localhost:8080/pot.html with Docker, see [T
 
 **Depends on:** Members (`member_id` is a foreign key to `members.id`). Settlements uses `deposits(session)` and `shares(session)` in `pot/storage.py`: every deposit counts as money its member paid, split between the members living there that day.
 
-**Next steps (M4):** a prediction that also looks at the money that is put in every month; an alert when the pot is about to run out.
+**Next steps:** show the alert on the dashboard too, and let the flat choose after how many days it is warned (now always 7).
 
 ### Budgets
 

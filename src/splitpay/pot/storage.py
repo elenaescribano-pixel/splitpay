@@ -39,6 +39,9 @@ def pot_balance(session: Session, today: datetime.date) -> PotBalanceOut:
         status=forecast.status,
         run_out_date=forecast.run_out_date,
         daily_outflow=forecast.daily_outflow,
+        monthly_topups=forecast.monthly_topups,
+        days_left=forecast.days_left,
+        runs_out_soon=forecast.runs_out_soon,
     )
 
 

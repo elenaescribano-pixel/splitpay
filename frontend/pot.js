@@ -12,6 +12,8 @@ const listError = document.getElementById("list-error");
 const memberSelect = document.getElementById("member");
 const balanceText = document.getElementById("balance");
 const predictionText = document.getElementById("prediction");
+const topupsText = document.getElementById("topups");
+const alertText = document.getElementById("alert");
 
 // The id of the movement we are changing, or null when we are adding a new one.
 let editingId = null;
@@ -76,11 +78,14 @@ async function loadMembers() {
 // Reads the balance and the prediction from the API and writes them on the page.
 async function loadBalance() {
   const response = await fetch(API_BASE + "/pot/balance");
+  alertText.hidden = true;  // the alert is hidden until we know the pot is about to run out
+  topupsText.textContent = "";
   if (!response.ok) {
     predictionText.textContent = await errorText(response);
     return;
   }
-  const pot = await response.json();  // {balance, status, run_out_date, daily_outflow}
+  // {balance, status, run_out_date, daily_outflow, monthly_topups, days_left, runs_out_soon}
+  const pot = await response.json();
   balanceText.textContent = euros(pot.balance);
   // The status says if there is a prediction, and which one.
   if (pot.status === "shrinking") {
@@ -90,6 +95,20 @@ async function loadBalance() {
     predictionText.textContent = "The pot is not losing money, so it doesn't run out.";
   } else {
     predictionText.textContent = "Not enough history yet to say when it runs out (it needs at least 7 days).";
+  }
+  // The money put in every month is already counted in the prediction. The API sends
+  // it as text ("66.67"), and null if there is no prediction.
+  if (pot.monthly_topups !== null) {
+    topupsText.textContent = Number(pot.monthly_topups) > 0
+      ? `On average ${euros(pot.monthly_topups)} is put in every month (the last 90 days), and the prediction counts it.`
+      : "Nobody put money in during the last 90 days, so the prediction only looks at what is taken out.";
+  }
+  // The alert: the API says if the pot lasts 7 days or less.
+  if (pot.runs_out_soon) {
+    alertText.hidden = false;
+    alertText.textContent = pot.days_left === 0
+      ? "Careful: the pot runs out today!"
+      : `Careful: the pot runs out in ${pot.days_left} day(s), on ${pot.run_out_date}. Time to put money in!`;
   }
 }
 
