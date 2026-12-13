@@ -261,7 +261,7 @@ The page `frontend/expenses.html` (http://localhost:5500/expenses.html, see [The
 
 **Main entity:** `Bill` — the `bills` table stores the bill ID, category (electricity, water, internet or rent), description, amount, billing period (`period_start` and `period_end`), and `paid_by_id` linking to an existing member.
 
-**Calculated result:** Each member's share prorated by the number of days they lived in the flat during the billing period. Planned for a later milestone; not yet implemented.
+**Calculated result:** Each member's share of a bill, in proportion to the days they lived in the flat during its billing period. `bill_shares` in `bills/storage.py` works it out, and `GET /api/bills/{bill_id}/shares` returns it. The days are counted from the later of the member's `move_in` and `period_start` to the earlier of their `move_out` and `period_end`, both days included (a member who hasn't moved out counts until `period_end`). It is done in whole cents: each share is rounded down, and the cents left over go one by one to the members whose share lost the most when it was rounded down (if two lost the same, to the one with the smaller id), so the shares always add up to the amount. If no member lived in the flat during the period, the whole bill goes to the member who paid it.
 
 **Endpoints:**
 - `POST /api/bills` — creates a bill and saves it to the database (HTTP 201).
@@ -291,9 +291,7 @@ The page uses the shared `style.css`, `config.js`, and `nav.js` files. Users can
 - HTTP 400 for invalid amounts, billing periods or nonexistent members.
 - HTTP 422 for invalid request fields, dates or unsupported categories.
 
-**Depends on:** Members for payer validation and future occupancy-based calculations, and the shared SQLAlchemy database.
-
-**Next steps:** Implement prorated shares, update/delete endpoints, automated tests and Settlements integration.
+**Depends on:** Members for payer validation and for the `move_in` and `move_out` used to count the days, and the shared SQLAlchemy database.
 
 ### Pot
 
