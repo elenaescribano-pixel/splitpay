@@ -1,3 +1,9 @@
+<p align="center">
+  <img src="assets/banner.svg" alt="SplitPay banner" width="100%" />
+</p>
+
+![built with: Python and FastAPI](https://img.shields.io/badge/built%20with-Python%20and%20FastAPI-F97316?style=flat&labelColor=FFF3E6&color=F97316)
+
 # SplitPay
 
 A shared-expenses app for students who share a flat. Theme: **shared household**.
@@ -259,13 +265,13 @@ The page `frontend/expenses.html` (http://localhost:5500/expenses.html, see [The
 
 ### Bills
 
-**Main entity:** `Bill` — the `bills` table stores the bill ID, category (electricity, water, internet or rent), description, amount, billing period (`period_start` and `period_end`), and `paid_by_id` linking to an existing member.
+**Main entity:** `Bill`: the `bills` table stores the bill ID, category (electricity, water, internet or rent), description, amount, billing period (`period_start` and `period_end`), and `paid_by_id` linking to an existing member.
 
 **Calculated result:** Each member's share prorated by the number of days they lived in the flat during the billing period. Planned for a later milestone; not yet implemented.
 
 **Endpoints:**
-- `POST /api/bills` — creates a bill and saves it to the database (HTTP 201).
-- `GET /api/bills` — lists saved bills, most recent billing period first (HTTP 200).
+- `POST /api/bills`: creates a bill and saves it to the database (HTTP 201).
+- `GET /api/bills`: lists saved bills, most recent billing period first (HTTP 200).
 
 - `GET /api/bills/{bill_id}` - retrieves one bill (HTTP 200).
 - `PUT /api/bills/{bill_id}` - updates an existing bill (HTTP 200).
@@ -511,8 +517,8 @@ Stop it with `Ctrl+C`, or with `docker compose down` from another terminal. The 
 |---|---|---|---|
 | `DATABASE_URL` | Where the database is | `sqlite:///splitpay.db` | PostgreSQL in the `db` container (set in `compose.yaml`) |
 | `CORS_ORIGINS` | The web pages (origins) allowed to call the API from a browser, separated by commas | `http://localhost:5500,http://127.0.0.1:5500` | `http://localhost:8080,http://127.0.0.1:8080`, the frontend served by nginx (set in `compose.yaml`) |
-| `API_UPSTREAM` | Where nginx (the `web` service) sends the browser's `/api` requests | — | `http://api:8000`, the `api` service (set in `compose.yaml`). In Azure, the API's Container App: only this value changes |
-| `POSTGRES_PASSWORD` | The password of the database | — | From your `.env`. Never commit `.env`, only `.env.example` |
+| `API_UPSTREAM` | Where nginx (the `web` service) sends the browser's `/api` requests | n/a | `http://api:8000`, the `api` service (set in `compose.yaml`). In Azure, the API's Container App: only this value changes |
+| `POSTGRES_PASSWORD` | The password of the database | n/a | From your `.env`. Never commit `.env`, only `.env.example` |
 
 **Files:** `Dockerfile` (the image of the API), `.dockerignore` (what stays out of it), `Dockerfile.frontend` (the image of the frontend: nginx with `frontend/` and the `/api` proxy of `deploy/`), `Dockerfile.frontend.dockerignore` (what stays out of it), `compose.yaml` (the services: `api`, `db` and `web`) and `.env.example` (the variables you have to set).
 
@@ -544,7 +550,7 @@ flowchart LR
 | Container Apps environment | `smd-g1-env` | Consumption workload profile | The shared environment of the two apps. |
 | Container Registry | `smdg16rv5d7vazt2mg` | Basic (10 GB included) | Stores the images `splitpay-api` and `splitpay-web`. |
 | Azure SQL Database | `splitpay-free` on `smd-g1-sql-…` | General Purpose serverless, Gen5, 0.5 to 2 vCores, on the **free offer** (`useFreeLimit`), auto-pause when nobody uses it | The database, as Alberto asked: it pauses by itself when nobody uses it. The API's `DATABASE_URL` secret points to `splitpay-free`. |
-| Managed identity | (university-managed) | — | Lets the Container Apps pull the images from the registry, without passwords. |
+| Managed identity | (university-managed) | n/a | Lets the Container Apps pull the images from the registry, without passwords. |
 
 **How it is deployed**
 
@@ -563,7 +569,7 @@ This also permits connection attempts from other Azure customers' resources. SQL
 
 | Resource | How it is charged | Price | Estimate per month |
 |---|---|---|---|
-| Container Apps (both) | Per second of vCPU and memory while a replica runs, plus requests. Both have 0 minimum replicas, so they stop when nobody uses them. Every subscription has a free monthly grant of 180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million requests | — | 0 (inside the free grant) |
+| Container Apps (both) | Per second of vCPU and memory while a replica runs, plus requests. Both have 0 minimum replicas, so they stop when nobody uses them. Every subscription has a free monthly grant of 180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million requests | n/a | 0 (inside the free grant) |
 | Container Registry | Basic tier, 10 GB included | 0.1666 per day | 5.07 |
 | Image builds (`az acr build`) | Per second of build | 0.0001 per vCPU-second | 0.04 per run of the workflow (both images, about 6 minutes) |
 | Azure SQL Database | The [free offer](https://learn.microsoft.com/azure/azure-sql/database/free-offer): every month, 100,000 vCore-seconds, 32 GB of data and 32 GB of backups are free. With `freeLimitExhaustionBehavior: AutoPause`, if the free limits run out the database pauses until next month instead of charging | 0 | 0 |
