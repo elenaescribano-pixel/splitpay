@@ -208,3 +208,26 @@ th {
   height: 100%;
   background: var(--bar);
 }
+/* Portfolio signature: warm cream canvas and a subtle tangerine accent in light mode. */
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #fffbf5;
+    --line: #f3e8dc;
+    --ink: #231f20;
+  }
+}
+
+nav.site-nav {
+  border-bottom: 2px solid #f97316;
+}
+
+nav.site-nav .brand::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: #f97316;
+  vertical-align: super;
+}
